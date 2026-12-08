@@ -17,7 +17,7 @@ window.__ModuleLoader__.load({
 
     const API = '/dsh-erw-bridge/api/v1';
     /** 客户端版本：改 client.js 后必须重启 DSH（刷新页面不会重读文件），这里用于确认是否加载了新代码。 */
-    const CLIENT_VERSION = '0.28.1';
+    const CLIENT_VERSION = '0.28.2';
     const PANEL_ID = 'erw-knowledge';
     /** 右侧栏 tab 类型：kind 决定 openTab 的目标，id 决定 body 的注册键。 */
     const RIGHT_KIND = 'erw-overview';
@@ -3298,8 +3298,8 @@ select.erw-select:focus, textarea.erw-work-input:focus, textarea.erw-textarea:fo
 .erw-md pre { margin: 8px 0; padding: 9px 11px; border-radius: 8px; background: var(--dsw-alias-bg-layer-2, rgba(127,127,127,.12)); overflow-x: auto; }
 .erw-md pre code { padding: 0; background: transparent; font-size: 11.5px; line-height: 1.6; }
 .erw-md blockquote { margin: 8px 0; padding: 4px 10px; border-left: 3px solid var(--dsw-alias-border-l2); color: var(--dsw-alias-label-secondary); }
-.erw-md table { border-collapse: collapse !important; margin: 8px 0; font-size: 11.5px; }
-.erw-md table th, .erw-md table td { border: 1px solid var(--dsw-alias-border-l2, rgba(127,127,127,.45)) !important; padding: 4px 8px; text-align: left; }
+.erw-md table { border-collapse: collapse !important; margin: 8px 0; font-size: 11.5px; width: 100%; table-layout: auto; }
+.erw-md table th, .erw-md table td { border: 1px solid var(--dsw-alias-border-l2, rgba(127,127,127,.45)) !important; padding: 4px 8px; text-align: left; word-break: break-word; }
 .erw-md th { background: var(--dsw-alias-bg-layer-2, rgba(127,127,127,.12)); }
 .erw-md a { color: var(--dsw-alias-brand-primary); text-decoration: none; }
 .erw-md a:hover { text-decoration: underline; }
