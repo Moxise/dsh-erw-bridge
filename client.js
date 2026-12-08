@@ -17,7 +17,7 @@ window.__ModuleLoader__.load({
 
     const API = '/dsh-erw-bridge/api/v1';
     /** 客户端版本：改 client.js 后必须重启 DSH（刷新页面不会重读文件），这里用于确认是否加载了新代码。 */
-    const CLIENT_VERSION = '0.28.2';
+    const CLIENT_VERSION = '0.29.0';
     const PANEL_ID = 'erw-knowledge';
     /** 右侧栏 tab 类型：kind 决定 openTab 的目标，id 决定 body 的注册键。 */
     const RIGHT_KIND = 'erw-overview';
@@ -612,6 +612,19 @@ select.erw-select:focus, textarea.erw-work-input:focus, textarea.erw-textarea:fo
           flash('复制失败，请手动选择');
         }
       }, [view, file, rootPath, flash]);
+
+      /** 把当前文件整理成对话引用（路径 + 内容，长文截断）。 */
+      const copyQuote = useCallback(async () => {
+        const target = view === 'file' ? file : null;
+        if (!target) return;
+        const text = fileQuote(target.node.path, target.text || '');
+        try {
+          await navigator.clipboard.writeText(text);
+          flash('引用已复制，粘贴到对话输入框即可');
+        } catch {
+          flash('复制失败，请手动选择');
+        }
+      }, [view, file, flash]);
 
       const openFullPanel = useCallback(() => {
         try {
@@ -1217,6 +1230,12 @@ select.erw-select:focus, textarea.erw-work-input:focus, textarea.erw-textarea:fo
                       onClick: () => setFileTab(fileTab === 'ai' ? 'text' : 'ai'),
                     }, 'AI 拆解')
                   : null,
+                h('button', {
+                  type: 'button',
+                  className: 'erw-chip',
+                  onClick: copyQuote,
+                  title: '把文件路径与内容复制为对话引用',
+                }, '加入对话'),
                 h('button', {
                   type: 'button',
                   className: 'erw-icon-btn',
@@ -3782,6 +3801,56 @@ select.erw-select:focus, textarea.erw-work-input:focus, textarea.erw-textarea:fo
       return blocks;
     }
 
+    /* ---------------------------------------------------------------- 对话引用 */
+
+    /** 把内容整理成一段可直接粘贴到对话的引用文本。 */
+    function quoteBlock(head, fields, body, limit = 4000) {
+      const lines = [head];
+      for (const [label, value] of fields) {
+        if (value !== undefined && value !== null && String(value).trim()) lines.push(`${label}：${value}`);
+      }
+      const text = String(body ?? '').trim();
+      if (text) {
+        lines.push('');
+        lines.push(text.length > limit ? `${text.slice(0, limit)}\n\n（已截断，原文 ${text.length} 字）` : text);
+      }
+      return lines.join('\n');
+    }
+
+    /** 条目 → 引用文本（元信息 + 正文）。 */
+    function entryQuote(entry, body) {
+      if (!entry) return '';
+      return quoteBlock(
+        `【知识条目】${entry.title || entry.name || entry.id || ''}`,
+        [
+          ['id', entry.id],
+          ['路径', entry.path ? `Knowledge/${entry.path}` : ''],
+          ['项目', (entry.projects ?? []).join(' / ')],
+          ['状态', entry.status],
+          ['更新', formatTime(entry.updated) || ''],
+        ],
+        body,
+      );
+    }
+
+    /** 工作台文件 → 引用文本。 */
+    function fileQuote(path, body) {
+      return quoteBlock(`【工作台文件】${path || ''}`, [], body);
+    }
+
+    /** 项目 → 引用文本（含绑定目录）。 */
+    function projectQuote(name, count, dirs) {
+      const bound = (dirs ?? []).filter(Boolean);
+      return quoteBlock(
+        `【项目】${name || ''}`,
+        [
+          ['条目数', count === undefined || count === null ? '' : `${count} 条`],
+          ['工程目录', bound.join('；')],
+        ],
+        '',
+      );
+    }
+
     /** 主面板「分析」视图：宽屏多栏，复用右侧栏的图表组件。 */
     function WorkAnalysis(props) {
       const { entries, projects, onOpenEntry, onOpenProject } = props;
@@ -4235,7 +4304,7 @@ select.erw-select:focus, textarea.erw-work-input:focus, textarea.erw-textarea:fo
 
     /** 「项目」视图：卡片网格，每张卡直接绑定/解绑工程目录。 */
     function WorkProjects(props) {
-      const { projects, entries, onOpenProject, dirs, statusRows, candidates, busy, onSaveDirs } = props;
+      const { projects, entries, onOpenProject, dirs, statusRows, candidates, busy, onSaveDirs, onCopy } = props;
       const byUpdatedDesc = (a, b) => String(b.updated ?? '').localeCompare(String(a.updated ?? ''));
       const rows = projects.map((item) => {
         const bucket = entries.filter((entry) => (entry.projects ?? []).includes(item.name));
@@ -4285,6 +4354,16 @@ select.erw-select:focus, textarea.erw-work-input:focus, textarea.erw-textarea:fo
                   busy,
                   onChange: (next) => onSaveDirs(row.label, next),
                 }),
+                h(
+                  'div',
+                  { style: { display: 'flex', justifyContent: 'flex-end' } },
+                  h('button', {
+                    type: 'button',
+                    className: 'erw-work-btn',
+                    title: '把项目名与绑定目录复制为对话引用',
+                    onClick: () => onCopy(projectQuote(row.label, row.count, bound), '项目引用'),
+                  }, '加入对话'),
+                ),
               );
             })
           : h('div', { className: 'erw-work-empty' }, '暂无项目'),
@@ -4362,6 +4441,7 @@ select.erw-select:focus, textarea.erw-work-input:focus, textarea.erw-textarea:fo
           entry.id ? h('button', { type: 'button', className: 'erw-work-btn', onClick: () => onCopy(entry.id, '条目 id ') }, '复制 id') : null,
           h('button', { type: 'button', className: 'erw-work-btn', onClick: () => onCopy(body.text ?? '', '正文') }, '复制正文'),
           h('button', { type: 'button', className: 'erw-work-btn', onClick: () => onCopy(`Knowledge/${entry.path}`, '路径') }, '复制路径'),
+          h('button', { type: 'button', className: 'erw-work-btn', onClick: () => onCopy(entryQuote(entry, body.text), '条目引用') }, '加入对话'),
           entry.attachment ? h('span', { className: 'erw-work-tag' }, '有 PDF 附件') : null,
           entry.pinned ? h('span', { className: 'erw-work-tag' }, '置顶') : null,
         ),
@@ -4701,6 +4781,7 @@ select.erw-select:focus, textarea.erw-work-input:focus, textarea.erw-textarea:fo
                     candidates: projectDirs.candidates ?? [],
                     busy: dirBusy,
                     onSaveDirs: saveProjectDirs,
+                    onCopy: copy,
                   })
                 : h(
                     'div',
