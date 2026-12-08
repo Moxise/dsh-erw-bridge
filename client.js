@@ -16,6 +16,8 @@ window.__ModuleLoader__.load({
     const { useCallback, useEffect, useRef, useState } = React;
 
     const API = '/dsh-erw-bridge/api/v1';
+    /** 客户端版本：改 client.js 后必须重启 DSH（刷新页面不会重读文件），这里用于确认是否加载了新代码。 */
+    const CLIENT_VERSION = '0.27.1';
     const PANEL_ID = 'erw-knowledge';
     /** 右侧栏 tab 类型：kind 决定 openTab 的目标，id 决定 body 的注册键。 */
     const RIGHT_KIND = 'erw-overview';
@@ -3284,6 +3286,7 @@ select.erw-select:focus, textarea.erw-work-input:focus, textarea.erw-textarea:fo
 .erw-work { display: flex; flex-direction: column; gap: 10px; height: 100%; box-sizing: border-box; padding: 14px 16px 16px; color: var(--dsw-alias-label-primary); font-size: 12px; }
 .erw-work-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .erw-work-title { font-size: 15px; font-weight: 700; }
+.erw-work-ver { font-size: 10px; color: var(--dsw-alias-label-secondary); opacity: .75; }
 .erw-work-stat { font-size: 11.5px; color: var(--dsw-alias-label-secondary); font-variant-numeric: tabular-nums; }
 .erw-work-spacer { flex: 1; }
 .erw-work-btn { font-size: 11.5px; line-height: 20px; padding: 2px 9px; border-radius: 7px; cursor: pointer; border: 1px solid var(--dsw-alias-border-l2); background: transparent; color: var(--dsw-alias-label-primary); font-family: inherit; }
@@ -4646,6 +4649,7 @@ select.erw-select:focus, textarea.erw-work-input:focus, textarea.erw-textarea:fo
           'div',
           { className: 'erw-work-head' },
           h('span', { className: 'erw-work-title' }, '科研条目'),
+          h('span', { className: 'erw-work-ver', title: '客户端版本：重启 DSH 后应变为最新版本' }, `v${CLIENT_VERSION}`),
           h('span', { className: 'erw-work-stat' }, loading ? '正在扫描…' : `${sorted.length} / ${entries.length} 条 · ${projectList.length} 个项目`),
           h('span', { className: 'erw-work-spacer' }),
           h('button', { type: 'button', className: 'erw-work-btn', 'data-primary': 'true', onClick: () => setNewOpen(true) }, '新建'),
