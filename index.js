@@ -534,7 +534,7 @@ export function apply(host, rawConfig) {
         const signal = exec?.signal;
         const report = {
           ok: true,
-          plugin: '@local/dsh-erw-bridge',
+          plugin: 'dsh-erw-bridge',
           workspaceRoot: cfg.workspaceRoot,
           mcpServer: cfg.mcpServer,
           autoCapture: cfg.autoCapture,
@@ -592,7 +592,7 @@ export function apply(host, rawConfig) {
   if (host.commands && typeof host.commands.register === 'function') {
     try {
       const dispose = host.commands.register({
-        definitionId: '@local/dsh-erw-bridge',
+        definitionId: 'dsh-erw-bridge',
         name: 'erw',
         description: '工程科研工作台：/erw status 检查连通；归档请直接说「记到工作台」',
         input: { hint: '[status]' },

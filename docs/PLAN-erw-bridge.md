@@ -174,7 +174,7 @@ flowchart LR
 
 ```yaml
 id: erw-bridge
-name: '@local/dsh-erw-bridge'
+name: 'dsh-erw-bridge'
 config:
   workspaceRoot: D:/Project/engineering-research-workbench
   mcpServer: engineering-research-workbench

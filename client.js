@@ -9,7 +9,7 @@
  * 由 Host 侧转成工作台 MCP 调用，客户端不直接碰工作台。
  */
 window.__ModuleLoader__.load({
-  id: '@local/dsh-erw-bridge',
+  id: 'dsh-erw-bridge',
   factory(require) {
     const React = require('react');
     const h = React.createElement;
@@ -19,7 +19,7 @@ window.__ModuleLoader__.load({
     const PANEL_ID = 'erw-knowledge';
     /** 右侧栏 tab 类型：kind 决定 openTab 的目标，id 决定 body 的注册键。 */
     const RIGHT_KIND = 'erw-overview';
-    const RIGHT_ID = '@local/dsh-erw-bridge';
+    const RIGHT_ID = 'dsh-erw-bridge';
     /** 原文件预览上限，与 Host /raw 保持一致。 */
     const RAW_LIMIT = 12 * 1024 * 1024;
     /** apply 时的客户端上下文，供面板内按钮调用 layout。 */

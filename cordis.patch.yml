@@ -4,7 +4,7 @@
 # 与下面 mcpServer 一致）；本插件不新建 MCP 连接，只做编排。
 - insert:
     - id: erw-bridge
-      name: '@local/dsh-erw-bridge'
+      name: 'dsh-erw-bridge'
       config:
         # 工作台内容根（含 Workspace/ 与 Projects/ 的目录）。
         # 留空 = 首次启动后在右侧栏「科研工作台 → 齿轮」里选择；

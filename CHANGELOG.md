@@ -1,5 +1,15 @@
 # CHANGELOG
 
+## 0.16.0 · 2026-12-08
+
+包名规范化，适配官方安装入口。
+
+### 变更（不兼容）
+
+- 包名由 `@local/dsh-erw-bridge` 改为 `dsh-erw-bridge`，去掉 `private`；客户端模块 id、右侧栏 tab 实现 id、`definitionId` 同步更新。
+- 已安装旧包名的用户需要先移除旧 bundle 再重新安装；配置（`workspaceRoot` 等）不受影响，但需要在新包名下重新确认一次。
+- 安装方式：DSH 设置 → 插件 → 添加插件 → 粘贴 `https://github.com/Moxise/dsh-erw-bridge`（或只输包名，若已发布到 npm）。
+
 ## 0.15.0 · 2026-12-08
 
 文献拆解可指定专用模型，默认仍跟随当前会话。
