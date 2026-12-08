@@ -1,7 +1,9 @@
 # dsh-erw-bridge
 
-把 [DeepSeek Harness](https://github.com/deepseek-ai) 会话与「工程科研工作台」联动的插件：聊天里产出的方法、实验、日志、文献笔记，按工作台的存放规则与命名规范写成知识条目；同时在 DSH 右侧栏提供科研概览面板。
+把 [DeepSeek Harness](https://github.com/deepseek-ai) 会话与 [工程科研工作台](https://github.com/Smooling/engineering-research-workbench) 联动的插件：聊天里产出的方法、实验、日志、文献笔记，按工作台的存放规则与命名规范写成知识条目；同时在 DSH 右侧栏提供科研概览面板。
 
+> 本插件围绕 **[工程科研工作台](https://github.com/Smooling/engineering-research-workbench)**（Smooling/engineering-research-workbench）开发，是它的第三方配套插件，不属于工作台官方项目；工作台本身不依赖本插件即可独立运行。
+>
 > Host + Web Client bundle，零运行时依赖（客户端只用浏览器模块表里的 React）。
 
 ## 功能
@@ -26,7 +28,7 @@
 | 依赖 | 说明 |
 | --- | --- |
 | DSH 桌面版 | 需要 Web 界面（`webServer` 服务）与插件管理器 |
-| 工程科研工作台 | 本地部署，且已作为 MCP server 接入 DSH（默认 `serverName: engineering-research-workbench`） |
+| 工程科研工作台 | [Smooling/engineering-research-workbench](https://github.com/Smooling/engineering-research-workbench)；本地部署，且已作为 MCP server 接入 DSH（默认 `serverName: engineering-research-workbench`） |
 | Python 3（可选） | 仅「文献 AI 拆解」抽取 PDF 原文需要，装 `PyMuPDF` 或 `pypdf` 任一即可 |
 
 工作台 MCP 接入示例（`cordis.patch.yml`）：
@@ -130,6 +132,11 @@ tools/pdf_text.py  PDF 文本抽取（可选依赖）
 
 - 改 `client.js` 后刷新页面即可；
 - 改 `index.js` 后需要重启 DSH（设置页「重启插件」只重跑 `apply`，不会重新 import 模块）。
+
+## 相关项目
+
+- [Smooling/engineering-research-workbench](https://github.com/Smooling/engineering-research-workbench) —— 本插件所对接的「工程科研工作台」。插件复用其已有的 MCP 工具、知识库规范与目录约定，**不修改工作台代码**；两者可以独立升级。
+- [DeepSeek Harness](https://github.com/deepseek-ai) —— 插件宿主。
 
 ## License
 
