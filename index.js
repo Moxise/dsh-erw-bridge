@@ -2828,6 +2828,28 @@ export function apply(host, rawConfig) {
       },
     },
     {
+      name: 'search',
+      method: 'GET',
+      handler: async (request, response) => {
+        const params = queryParams(request);
+        const query = String(params.get('q') ?? '').trim();
+        const limit = Math.min(30, Math.max(1, Number(params.get('limit') ?? 12) || 12));
+        if (!query) {
+          sendJson(response, 200, { items: [] });
+          return;
+        }
+        const payload = await httpMcp('kb_search', { query, limit });
+        const items = (Array.isArray(payload?.hits) ? payload.hits : []).map((hit) => ({
+          id: hit?.id ?? '',
+          title: hit?.title ?? '',
+          kind: hit?.kind ?? '',
+          project: hit?.project ?? '',
+          excerpt: hit?.excerpt ?? '',
+        })).filter((item) => item.id);
+        sendJson(response, 200, { items });
+      },
+    },
+    {
       name: 'projects',
       method: 'GET',
       handler: async (_request, response) => {
