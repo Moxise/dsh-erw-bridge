@@ -3336,8 +3336,20 @@ select.erw-select:focus, textarea.erw-work-input:focus, textarea.erw-textarea:fo
 .erw-md pre { margin: 8px 0; padding: 9px 11px; border-radius: 8px; background: var(--dsw-alias-bg-layer-2, rgba(127,127,127,.12)); overflow-x: auto; }
 .erw-md pre code { padding: 0; background: transparent; font-size: 11.5px; line-height: 1.6; }
 .erw-md blockquote { margin: 8px 0; padding: 4px 10px; border-left: 3px solid var(--dsw-alias-border-l2); color: var(--dsw-alias-label-secondary); }
-.erw-md table { border-collapse: collapse; margin: 8px 0; font-size: 11.5px; }
-.erw-md th, .erw-md td { border: 1px solid var(--dsw-alias-border-l2); padding: 4px 8px; text-align: left; }
+.erw-md table { border-collapse: collapse !important; margin: 8px 0; font-size: 11.5px; }
+.erw-md table th, .erw-md table td { border: 1px solid var(--dsw-alias-border-l2, rgba(127,127,127,.45)) !important; padding: 4px 8px; text-align: left; }
+.erw-tex { font-family: "Cambria Math", "Latin Modern Math", "Times New Roman", serif; font-size: 1.05em; line-height: 1.5; }
+.erw-tex-block { display: block; margin: 8px 0; padding: 8px 10px; overflow-x: auto; text-align: center; background: var(--dsw-alias-bg-layer-2, rgba(127,127,127,.08)); border-radius: 8px; }
+.erw-tex-frac { display: inline-flex; flex-direction: column; vertical-align: middle; text-align: center; margin: 0 2px; line-height: 1.15; }
+.erw-tex-num { padding: 0 3px; border-bottom: 1px solid currentColor; }
+.erw-tex-den { padding: 0 3px; }
+.erw-tex-sup { font-size: .72em; vertical-align: super; }
+.erw-tex-sub { font-size: .72em; vertical-align: sub; }
+.erw-tex-sqrt { display: inline-flex; align-items: stretch; }
+.erw-tex-radical { margin-right: 1px; }
+.erw-tex-radicand { border-top: 1px solid currentColor; padding: 0 2px; }
+.erw-tex-accent { position: relative; }
+.erw-tex-mark { position: absolute; left: 50%; top: -.62em; transform: translateX(-50%); font-size: .8em; }
 .erw-md th { background: var(--dsw-alias-bg-layer-2, rgba(127,127,127,.12)); }
 .erw-md a { color: var(--dsw-alias-brand-primary); text-decoration: none; }
 .erw-md a:hover { text-decoration: underline; }
@@ -3395,8 +3407,193 @@ select.erw-select:focus, textarea.erw-work-input:focus, textarea.erw-textarea:fo
       return { meta, body: source.slice(match[0].length) };
     }
 
-    /** 行内 Markdown：代码、粗体、斜体、链接。 */
-    function renderInline(text, prefix) {
+    /* ---------------------------------------------------------------- 数学公式 */
+
+    const TEX_GREEK = {
+      alpha: 'α', beta: 'β', gamma: 'γ', delta: 'δ', epsilon: 'ε', varepsilon: 'ε', zeta: 'ζ',
+      eta: 'η', theta: 'θ', vartheta: 'ϑ', iota: 'ι', kappa: 'κ', lambda: 'λ', mu: 'μ', nu: 'ν',
+      xi: 'ξ', pi: 'π', rho: 'ρ', sigma: 'σ', tau: 'τ', upsilon: 'υ', phi: 'φ', varphi: 'φ',
+      chi: 'χ', psi: 'ψ', omega: 'ω', Gamma: 'Γ', Delta: 'Δ', Theta: 'Θ', Lambda: 'Λ', Xi: 'Ξ',
+      Pi: 'Π', Sigma: 'Σ', Upsilon: 'Υ', Phi: 'Φ', Psi: 'Ψ', Omega: 'Ω',
+    };
+    const TEX_SYMBOLS = {
+      times: '×', cdot: '·', div: '÷', pm: '±', mp: '∓', ast: '∗', star: '⋆', circ: '∘',
+      approx: '≈', neq: '≠', leq: '≤', geq: '≥', le: '≤', ge: '≥', ll: '≪', gg: '≫',
+      equiv: '≡', sim: '∼', simeq: '≃', propto: '∝', infty: '∞', partial: '∂', nabla: '∇',
+      sum: '∑', prod: '∏', int: '∫', oint: '∮',
+      rightarrow: '→', to: '→', leftarrow: '←', Rightarrow: '⇒', Leftarrow: '⇐', leftrightarrow: '↔',
+      forall: '∀', exists: '∃', in: '∈', notin: '∉', subset: '⊂', supset: '⊃', cup: '∪', cap: '∩',
+      emptyset: '∅', angle: '∠', perp: '⊥', parallel: '∥', ldots: '…', dots: '…', cdots: '⋯', vdots: '⋮',
+      alpha: 'α', percent: '%', degree: '°',
+    };
+    const TEX_SPACES = { ',': '\u2009', ';': '\u2005', ':': '\u2004', '!': '', ' ': ' ', quad: '\u2003', qquad: '\u2003\u2003' };
+    const TEX_ACCENTS = { dot: '\u0307', ddot: '\u0308', bar: '\u0304', vec: '\u20d7', hat: '\u0302', tilde: '\u0303' };
+
+    /** 读取一个 TeX 组：`{...}`、`\命令` 或单字符。 */
+    function readTexGroup(src, at) {
+      let i = at;
+      if (src[i] === '{') {
+        let depth = 1;
+        let out = '';
+        i += 1;
+        while (i < src.length) {
+          const ch = src[i];
+          if (ch === '{') depth += 1;
+          else if (ch === '}') {
+            depth -= 1;
+            if (depth === 0) {
+              i += 1;
+              break;
+            }
+          }
+          out += ch;
+          i += 1;
+        }
+        return { value: out, next: i };
+      }
+      if (src[i] === '\\') {
+        const m = /^\\([A-Za-z]+|[,;:! ])/.exec(src.slice(i));
+        if (m) return { value: m[0], next: i + m[0].length };
+      }
+      return { value: src[i] ?? '', next: i + 1 };
+    }
+
+    /** 迷你 TeX：常见命令转成 React 节点（分式 / 根号 / 上下标 / 希腊字母 / 运算符）。未知命令原样降级。 */
+    function renderTex(src, prefix) {
+      const nodes = [];
+      const text = String(src ?? '');
+      let i = 0;
+      let seq = 0;
+      let buffer = '';
+      const key = () => `${prefix}-m${seq++}`;
+      const flush = () => {
+        if (buffer) {
+          nodes.push(buffer);
+          buffer = '';
+        }
+      };
+      while (i < text.length) {
+        const ch = text[i];
+        if (ch === '\\') {
+          const m = /^\\([A-Za-z]+|[,;:! ])/.exec(text.slice(i));
+          if (!m) {
+            buffer += ch;
+            i += 1;
+            continue;
+          }
+          const command = m[1];
+          i += m[0].length;
+          flush();
+          if (command === 'frac') {
+            const a = readTexGroup(text, i);
+            i = a.next;
+            const b = readTexGroup(text, i);
+            i = b.next;
+            nodes.push(h(
+              'span',
+              { key: key(), className: 'erw-tex-frac' },
+              h('span', { className: 'erw-tex-num' }, renderTex(a.value, key())),
+              h('span', { className: 'erw-tex-den' }, renderTex(b.value, key())),
+            ));
+            continue;
+          }
+          if (command === 'sqrt') {
+            const g = readTexGroup(text, i);
+            i = g.next;
+            nodes.push(h(
+              'span',
+              { key: key(), className: 'erw-tex-sqrt' },
+              h('span', { className: 'erw-tex-radical' }, '√'),
+              h('span', { className: 'erw-tex-radicand' }, renderTex(g.value, key())),
+            ));
+            continue;
+          }
+          if (command === 'text' || command === 'mathrm' || command === 'mathbf' || command === 'mathit' || command === 'operatorname') {
+            const g = readTexGroup(text, i);
+            i = g.next;
+            const style = command === 'mathbf'
+              ? { fontWeight: 700 }
+              : command === 'mathit'
+                ? { fontStyle: 'italic' }
+                : { fontStyle: 'normal' };
+            nodes.push(h('span', { key: key(), style }, g.value));
+            continue;
+          }
+          if (TEX_ACCENTS[command]) {
+            const g = readTexGroup(text, i);
+            i = g.next;
+            nodes.push(h('span', { key: key(), className: 'erw-tex-accent' }, renderTex(g.value, key()), h('span', { className: 'erw-tex-mark' }, TEX_ACCENTS[command])));
+            continue;
+          }
+          if (command === 'left' || command === 'right' || command === 'big' || command === 'Big' || command === 'bigl' || command === 'bigr') {
+            continue;
+          }
+          if (TEX_SPACES[command] !== undefined) {
+            nodes.push(TEX_SPACES[command]);
+            continue;
+          }
+          if (command === 'lbrace' || command === '{') {
+            nodes.push('{');
+            continue;
+          }
+          if (command === 'rbrace' || command === '}') {
+            nodes.push('}');
+            continue;
+          }
+          if (TEX_GREEK[command]) {
+            nodes.push(TEX_GREEK[command]);
+            continue;
+          }
+          if (TEX_SYMBOLS[command]) {
+            nodes.push(TEX_SYMBOLS[command]);
+            continue;
+          }
+          // 未知命令：保留可读名称，避免整条公式变成源码
+          nodes.push(command);
+          continue;
+        }
+        if (ch === '^' || ch === '_') {
+          i += 1;
+          const g = readTexGroup(text, i);
+          i = g.next;
+          flush();
+          nodes.push(h(
+            ch === '^' ? 'sup' : 'sub',
+            { key: key(), className: ch === '^' ? 'erw-tex-sup' : 'erw-tex-sub' },
+            renderTex(g.value, key()),
+          ));
+          continue;
+        }
+        if (ch === '{') {
+          const g = readTexGroup(text, i);
+          i = g.next;
+          flush();
+          nodes.push(...renderTex(g.value, key()));
+          continue;
+        }
+        if (ch === '}') {
+          i += 1;
+          continue;
+        }
+        if (ch === '&') {
+          buffer += '\u2003';
+          i += 1;
+          continue;
+        }
+        if (ch === '~') {
+          buffer += ' ';
+          i += 1;
+          continue;
+        }
+        buffer += ch;
+        i += 1;
+      }
+      flush();
+      return nodes;
+    }
+
+    /** 普通行内 Markdown：代码、粗体、斜体、链接（不含公式）。 */
+    function renderPlainInline(text, prefix) {
       const nodes = [];
       let rest = String(text ?? '');
       let index = 0;
@@ -3431,6 +3628,27 @@ select.erw-select:focus, textarea.erw-work-input:focus, textarea.erw-textarea:fo
       return nodes;
     }
 
+    /** 行内渲染入口：先切出 `$…$` 公式，其余交给普通行内规则。 */
+    function renderInline(text, prefix) {
+      const source = String(text ?? '');
+      if (!source.includes('$')) return renderPlainInline(source, prefix);
+      const parts = source.split(/(\$[^$\n]+\$)/g);
+      const out = [];
+      parts.forEach((part, index) => {
+        if (!part) return;
+        if (part.length > 2 && part.startsWith('$') && part.endsWith('$')) {
+          out.push(h(
+            'span',
+            { key: `${prefix}-tex${index}`, className: 'erw-tex' },
+            renderTex(part.slice(1, -1), `${prefix}-tex${index}`),
+          ));
+          return;
+        }
+        out.push(...renderPlainInline(part, `${prefix}-p${index}`));
+      });
+      return out;
+    }
+
     /** 块级 Markdown：标题、列表、代码块、表格、引用、分割线、段落。够渲染知识条目正文。 */
     function renderMarkdown(text) {
       const lines = String(text ?? '').replace(/\r\n?/g, '\n').split('\n');
@@ -3442,6 +3660,33 @@ select.erw-select:focus, textarea.erw-work-input:focus, textarea.erw-textarea:fo
         const line = lines[i];
         if (!line.trim()) {
           i += 1;
+          continue;
+        }
+        if (/^\s*\$\$/.test(line)) {
+          const buffer = [];
+          let rest = line.trim().replace(/^\$\$/, '');
+          if (rest.includes('$$')) {
+            buffer.push(rest.slice(0, rest.indexOf('$$')));
+            i += 1;
+          } else {
+            i += 1;
+            while (i < lines.length) {
+              const closing = lines[i].indexOf('$$');
+              if (closing >= 0) {
+                buffer.push(lines[i].slice(0, closing));
+                i += 1;
+                break;
+              }
+              buffer.push(lines[i]);
+              i += 1;
+            }
+          }
+          const texKey = `tex${key++}`;
+          blocks.push(h(
+            'div',
+            { key: nextKey(), className: 'erw-tex-block' },
+            h('span', { className: 'erw-tex' }, renderTex(buffer.join(' '), texKey)),
+          ));
           continue;
         }
         if (/^```/.test(line.trim())) {
