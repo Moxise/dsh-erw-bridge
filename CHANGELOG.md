@@ -1,5 +1,20 @@
 # CHANGELOG
 
+## 0.26.0 · 2026-12-08
+
+Markdown 文件预览直接渲染。
+
+### 变更
+
+- 右侧栏「科研工作台」的文件预览：`.md` 文件不再显示源码，改为渲染 Markdown（标题、表格、代码块、引用、列表、分割线）。
+- 条目文件的 frontmatter 折叠成顶部元信息条，只展示 `id / kind / title / status / project / tags / created / updated`，正文从标题开始。
+- 非 Markdown 文本文件仍按等宽源码显示，二进制与图片逻辑不变。
+
+### 验证
+
+- `node --check` 通过；frontmatter 拆分单测：带 frontmatter 的条目正确拆出元信息与正文，纯文本原样进入渲染。
+- 客户端改动刷新页面即可生效，无需重启 DSH。
+
 ## 0.25.0 · 2026-12-08
 
 控件风格统一 + 设计规范落盘。

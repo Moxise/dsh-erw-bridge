@@ -944,6 +944,21 @@ export function apply(host, rawConfig) {
     }
   }
 
+  /**
+   * 目录项是否目录：Windows 目录联接（junction）在 Node 的 Dirent 上表现为
+   * isSymbolicLink()=true / isDirectory()=false，按 Dirent 判断会把绑定了外部
+   * 工作区的项目目录整个跳过。对 reparse point 回退到 statSync（跟随链接）确认。
+   */
+  function isDirEntry(dir, entry) {
+    if (entry.isDirectory()) return true;
+    if (!entry.isSymbolicLink()) return false;
+    try {
+      return fs.statSync(path.join(dir, entry.name)).isDirectory();
+    } catch {
+      return false;
+    }
+  }
+
   /** 工作台根（内容根的父目录）：projects.json 在 `<工作台根>/Workspace/System/` 下。 */
   function workbenchRoot() {
     try {
@@ -1710,7 +1725,7 @@ export function apply(host, rawConfig) {
       const dir = path.join(workspaceContentRoot(), 'Projects');
       if (!isDir(dir)) return [];
       return fs.readdirSync(dir, { withFileTypes: true })
-        .filter((entry) => entry.isDirectory() && !entry.name.startsWith('.') && !TREE_SKIP.has(entry.name))
+        .filter((entry) => isDirEntry(dir, entry) && !entry.name.startsWith('.') && !TREE_SKIP.has(entry.name))
         .map((entry) => entry.name)
         .sort((a, b) => a.localeCompare(b, 'zh-Hans-CN'));
     } catch {
@@ -1790,7 +1805,7 @@ export function apply(host, rawConfig) {
         continue;
       }
       for (const entry of entries) {
-        if (!entry.isDirectory() || entry.name.startsWith('.') || TREE_SKIP.has(entry.name)) continue;
+        if (!isDirEntry(root, entry) || entry.name.startsWith('.') || TREE_SKIP.has(entry.name)) continue;
         const full = path.join(root, entry.name).split(path.sep).join('/');
         if (rows.some((row) => row.path === full)) continue;
         rows.push({ name: entry.name, path: full, isGit: fs.existsSync(path.join(root, entry.name, '.git')) });
@@ -1912,7 +1927,7 @@ export function apply(host, rawConfig) {
           const projectsDir = path.join(root, 'Projects');
           if (isDir(projectsDir)) {
             for (const entry of fs.readdirSync(projectsDir, { withFileTypes: true })) {
-              if (!entry.isDirectory() || entry.name.startsWith('.') || TREE_SKIP.has(entry.name)) continue;
+              if (!isDirEntry(projectsDir, entry) || entry.name.startsWith('.') || TREE_SKIP.has(entry.name)) continue;
               const absolute = path.join(projectsDir, entry.name);
               // 每个项目独立预算，避免一个大项目耗尽后其余项目显示 0 文件。
               const stats = directoryStats(absolute, { nodes: 0 });
@@ -2582,7 +2597,7 @@ export function apply(host, rawConfig) {
           }
           // 只列目录，不暴露文件内容；隐藏目录与依赖缓存跳过
           const dirs = entries
-            .filter((entry) => entry.isDirectory() && !entry.name.startsWith('.') && !TREE_SKIP.has(entry.name))
+            .filter((entry) => isDirEntry(absolute, entry) && !entry.name.startsWith('.') && !TREE_SKIP.has(entry.name))
             .map((entry) => {
               const child = path.join(absolute, entry.name);
               return {

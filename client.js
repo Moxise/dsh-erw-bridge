@@ -257,6 +257,10 @@ select.erw-select:focus, textarea.erw-work-input:focus, textarea.erw-textarea:fo
 .erw-file-meta { display: flex; align-items: center; gap: 6px; font-size: 11px; color: var(--dsw-alias-label-secondary); }
 .erw-file-body { flex: 1; min-height: 0; border: 1px solid var(--dsw-alias-border-l2); border-radius: 10px; background: var(--dsw-alias-bg-layer-1); overflow: auto; }
 .erw-file-body pre { margin: 0; padding: 10px; font-size: 11px; line-height: 1.6; white-space: pre-wrap; word-break: break-word; color: var(--dsw-alias-label-primary); font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+.erw-file-doc { padding: 10px 12px; }
+.erw-file-doc .erw-md { flex: none; min-height: 0; overflow: visible; }
+.erw-frontmatter { display: flex; flex-wrap: wrap; gap: 4px 14px; margin-bottom: 10px; padding: 7px 10px; border: 1px solid var(--dsw-alias-border-l2); border-radius: 8px; background: var(--dsw-alias-bg-layer-2, rgba(127,127,127,.08)); font-size: 11px; color: var(--dsw-alias-label-secondary); }
+.erw-fm-item { display: inline-flex; gap: 2px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .erw-file-body img { display: block; max-width: 100%; height: auto; cursor: zoom-in; }
 .erw-file-body img.erw-zoom { max-width: none; cursor: zoom-out; }
 .erw-empty { color: var(--dsw-alias-label-secondary); font-size: 12px; padding: 18px 8px; text-align: center; }
@@ -1251,7 +1255,28 @@ select.erw-select:focus, textarea.erw-work-input:focus, textarea.erw-textarea:fo
                             })
                           : file.binary
                             ? h('div', { className: 'erw-empty' }, '二进制文件，暂不支持预览')
-                            : h('pre', null, file.text || '（空文件）'),
+                            : /\.md$/i.test(file.node.name || '')
+                              ? (() => {
+                                  const doc = splitDoc(file.text || '');
+                                  return h(
+                                    'div',
+                                    { className: 'erw-file-doc' },
+                                    doc.meta.length
+                                      ? h(
+                                          'div',
+                                          { className: 'erw-frontmatter' },
+                                          doc.meta.map(([key, value]) => h(
+                                            'span',
+                                            { key, className: 'erw-fm-item', title: `${key}: ${value}` },
+                                            h('b', null, `${key}：`),
+                                            value,
+                                          )),
+                                        )
+                                      : null,
+                                    h('div', { className: 'erw-md' }, renderMarkdown(doc.body || '（空文件）')),
+                                  );
+                                })()
+                              : h('pre', null, file.text || '（空文件）'),
                   ),
               file.truncated ? h('div', { className: 'erw-notice' }, '内容过长，仅显示前 256 KB') : null,
             )
@@ -3351,6 +3376,23 @@ select.erw-select:focus, textarea.erw-work-input:focus, textarea.erw-textarea:fo
     /** 去掉 frontmatter：详情按正文渲染，元信息已经在下面的字段网格里展示。 */
     function stripFrontmatter(text) {
       return String(text ?? '').replace(/^---\r?\n[\s\S]*?\r?\n---\r?\n?/, '').trim();
+    }
+
+    /** 文件预览用：拆出 frontmatter 键值对与正文，正文交给 Markdown 渲染。 */
+    const FRONTMATTER_KEYS = ['id', 'kind', 'title', 'status', 'project', 'projects', 'tags', 'created', 'updated'];
+    function splitDoc(text) {
+      const source = String(text ?? '');
+      const match = /^---\r?\n([\s\S]*?)\r?\n---\r?\n?/.exec(source);
+      if (!match) return { meta: [], body: source };
+      const meta = [];
+      for (const line of match[1].split(/\r?\n/)) {
+        const kv = /^([A-Za-z_][\w-]*):\s*(.+)$/.exec(line.trim());
+        if (kv && FRONTMATTER_KEYS.includes(kv[1])) {
+          const value = kv[2].trim().replace(/^["']|["']$/g, '');
+          meta.push([kv[1], value]);
+        }
+      }
+      return { meta, body: source.slice(match[0].length) };
     }
 
     /** 行内 Markdown：代码、粗体、斜体、链接。 */
