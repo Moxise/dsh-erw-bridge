@@ -17,7 +17,7 @@ window.__ModuleLoader__.load({
 
     const API = '/dsh-erw-bridge/api/v1';
     /** 客户端版本：改 client.js 后必须重启 DSH（刷新页面不会重读文件），这里用于确认是否加载了新代码。 */
-    const CLIENT_VERSION = '0.31.0';
+    const CLIENT_VERSION = '0.32.0';
     const PANEL_ID = 'erw-knowledge';
     /** 右侧栏 tab 类型：kind 决定 openTab 的目标，id 决定 body 的注册键。 */
     const RIGHT_KIND = 'erw-overview';
@@ -404,21 +404,6 @@ select.erw-select:focus, textarea.erw-work-input:focus, textarea.erw-textarea:fo
         timer.current = window.setTimeout(() => setNotice(''), 2400);
       }, []);
 
-      /** 用工作台内容根打开一个 DSH 会话：之后在输入框用内置 @文件 就能直接引用工作台文件。 */
-      const openWorkbenchSession = useCallback(async () => {
-        try {
-          const settings = await api('/settings');
-          const root = String(settings?.workspaceRoot ?? '').trim();
-          if (!root) throw new Error('先在设置里选择工作台内容根');
-          const workspace = clientCtx?.workspaces;
-          const ui = clientCtx?.uiWorkspace;
-          if (!workspace || !ui) throw new Error('当前 DSH 版本没有工作区接口');
-          const view = await workspace.create({ path: root });
-          await ui.connectWorkspace(view.workspaceId);
-        } catch (error) {
-          flash(`打开工作台会话失败：${friendlyError(error)}（工作台可能已经是工作区，可在左侧工作区列表直接打开）`);
-        }
-      }, [flash]);
 
       const loadDir = useCallback(async (relPath, root = activeRoot) => {
         const id = ++seq.current;
@@ -1208,12 +1193,6 @@ select.erw-select:focus, textarea.erw-work-input:focus, textarea.erw-textarea:fo
             onClick: () => { setMode('tree'); setView('tree'); },
           }, '浏览'),
         ),
-        h('button', {
-          type: 'button',
-          className: 'erw-chip',
-          onClick: openWorkbenchSession,
-          title: '用工作台内容根打开一个会话：在输入框用 @ 即可引用工作台文件（含条目 md）',
-        }, '开会话'),
         h(
           'div',
           { className: 'erw-stats' },
@@ -5049,7 +5028,7 @@ select.erw-select:focus, textarea.erw-work-input:focus, textarea.erw-textarea:fo
     }
 
     return {
-      inject: ['slots', 'layout', 'sidebarRightTabs', 'workspaces', 'uiWorkspace'],
+      inject: ['slots', 'layout', 'sidebarRightTabs', 'inputTriggers'],
       apply(ctx) {
         clientCtx = ctx;
 
@@ -5084,6 +5063,120 @@ select.erw-select:focus, textarea.erw-work-input:focus, textarea.erw-textarea:fo
           ctx.slots.register({ name: 'sidebar.right.pane.tab', key: RIGHT_ID }, WorkspacePanel),
         );
 
+        /* @ 触发源：工作台条目 / 目录 / 文件，选中插入引用 chip，发送时展开内容。 */
+        if (ctx.inputTriggers && typeof ctx.inputTriggers.registerSource === 'function') {
+          ctx.effect(() => ctx.inputTriggers.registerSource({
+            trigger: '@',
+            name: 'erw-workbench',
+            order: 30,
+            showGroupTitle: true,
+            async candidates(_session, req) {
+              const query = String(req?.query ?? '').trim();
+              const toEntry = (item) => ({
+                name: item.id,
+                label: item.title || item.id,
+                description: [kindLabel(item.kind), item.project].filter(Boolean).join(' · '),
+                icon: 'file',
+                value: `entry:${item.id}`,
+              });
+              const toNode = (node) => (node.type === 'dir'
+                ? {
+                    name: `${node.path}/`,
+                    label: `${node.name}/`,
+                    description: '目录',
+                    icon: 'folder',
+                    value: `dir:${node.path}`,
+                    drill: true,
+                  }
+                : {
+                    name: node.path,
+                    label: node.name,
+                    description: formatSize(node.size),
+                    icon: 'file',
+                    value: `file:${node.path}`,
+                  });
+              const listDir = async (dirPath, filter) => {
+                const data = await api(`/tree?path=${encodeURIComponent(dirPath)}&depth=1`);
+                const children = data?.node?.children ?? [];
+                const needle = String(filter ?? '').toLowerCase();
+                return children
+                  .filter((node) => !needle || String(node.name).toLowerCase().includes(needle))
+                  .slice(0, 40)
+                  .map(toNode);
+              };
+              try {
+                if (query.includes('/')) {
+                  const cut = query.lastIndexOf('/');
+                  return await listDir(query.slice(0, cut), query.slice(cut + 1));
+                }
+                const [entries, root] = await Promise.all([
+                  query
+                    ? api(`/search?q=${encodeURIComponent(query)}&limit=10`).then((data) => (data.items ?? []).map(toEntry))
+                    : api('/entries?limit=6').then((data) => (data.items ?? []).map(toEntry)),
+                  listDir('', query).catch(() => []),
+                ]);
+                return [...root, ...entries].slice(0, 40);
+              } catch {
+                return [];
+              }
+            },
+            onPick(pick) {
+              const candidate = pick?.candidate ?? {};
+              const value = String(candidate.value || candidate.name || '');
+              if (pick?.action === 'drill' && value.startsWith('dir:')) {
+                return { text: `${value.slice(4)}/`, continue: true };
+              }
+              const label = candidate.label || candidate.name || '工作台条目';
+              return {
+                insert: {
+                  source: 'erw-workbench',
+                  ref: value,
+                  label,
+                  appearance: value.startsWith('dir:') ? 'folder' : 'file',
+                  clipboardText: `@${label}`,
+                },
+              };
+            },
+            codec: {
+              clipboardText(ref) {
+                return `@${ref}`;
+              },
+              async serialize(ref) {
+                const raw = String(ref ?? '');
+                const sep = raw.indexOf(':');
+                const kind = sep >= 0 ? raw.slice(0, sep) : '';
+                const id = sep >= 0 ? raw.slice(sep + 1) : raw;
+                try {
+                  if (kind === 'entry' && id) {
+                    const data = await api(`/entry?id=${encodeURIComponent(id)}`);
+                    const entry = data?.entry ?? {};
+                    return entryQuote(entry, entry.body);
+                  }
+                  if (kind === 'file' && id) {
+                    const data = await api(`/file?path=${encodeURIComponent(id)}`);
+                    if (data?.binary) return `【工作台文件】${id}（二进制，未展开）`;
+                    return quoteBlock(`【工作台文件】${id}`, [], String(data?.text ?? ''));
+                  }
+                  if (kind === 'dir') {
+                    const data = await api(`/tree?path=${encodeURIComponent(id)}&depth=2`);
+                    const files = [];
+                    const walk = (node, prefix) => {
+                      for (const child of node?.children ?? []) {
+                        if (child.type === 'dir') walk(child, `${prefix}${child.name}/`);
+                        else files.push(`${prefix}${child.name}`);
+                      }
+                    };
+                    walk(data?.node, '');
+                    return `【工作台目录】${id || '/'}\n${files.slice(0, 200).join('\n')}${files.length > 200 ? '\n…' : ''}`;
+                  }
+                } catch {
+                  return `【工作台引用】${raw}（读取失败）`;
+                }
+                return raw;
+              },
+            },
+          }), 'erw: @ trigger source');
+        }
       },
     };
   },
