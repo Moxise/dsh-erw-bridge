@@ -17,7 +17,7 @@ window.__ModuleLoader__.load({
 
     const API = '/dsh-erw-bridge/api/v1';
     /** 客户端版本：改 client.js 后必须重启 DSH（刷新页面不会重读文件），这里用于确认是否加载了新代码。 */
-    const CLIENT_VERSION = '0.30.0';
+    const CLIENT_VERSION = '0.31.0';
     const PANEL_ID = 'erw-knowledge';
     /** 右侧栏 tab 类型：kind 决定 openTab 的目标，id 决定 body 的注册键。 */
     const RIGHT_KIND = 'erw-overview';
@@ -403,6 +403,22 @@ select.erw-select:focus, textarea.erw-work-input:focus, textarea.erw-textarea:fo
         window.clearTimeout(timer.current);
         timer.current = window.setTimeout(() => setNotice(''), 2400);
       }, []);
+
+      /** 用工作台内容根打开一个 DSH 会话：之后在输入框用内置 @文件 就能直接引用工作台文件。 */
+      const openWorkbenchSession = useCallback(async () => {
+        try {
+          const settings = await api('/settings');
+          const root = String(settings?.workspaceRoot ?? '').trim();
+          if (!root) throw new Error('先在设置里选择工作台内容根');
+          const workspace = clientCtx?.workspaces;
+          const ui = clientCtx?.uiWorkspace;
+          if (!workspace || !ui) throw new Error('当前 DSH 版本没有工作区接口');
+          const view = await workspace.create({ path: root });
+          await ui.connectWorkspace(view.workspaceId);
+        } catch (error) {
+          flash(`打开工作台会话失败：${friendlyError(error)}（工作台可能已经是工作区，可在左侧工作区列表直接打开）`);
+        }
+      }, [flash]);
 
       const loadDir = useCallback(async (relPath, root = activeRoot) => {
         const id = ++seq.current;
@@ -1192,6 +1208,12 @@ select.erw-select:focus, textarea.erw-work-input:focus, textarea.erw-textarea:fo
             onClick: () => { setMode('tree'); setView('tree'); },
           }, '浏览'),
         ),
+        h('button', {
+          type: 'button',
+          className: 'erw-chip',
+          onClick: openWorkbenchSession,
+          title: '用工作台内容根打开一个会话：在输入框用 @ 即可引用工作台文件（含条目 md）',
+        }, '开会话'),
         h(
           'div',
           { className: 'erw-stats' },
@@ -5027,7 +5049,7 @@ select.erw-select:focus, textarea.erw-work-input:focus, textarea.erw-textarea:fo
     }
 
     return {
-      inject: ['slots', 'layout', 'sidebarRightTabs', 'inputTriggers'],
+      inject: ['slots', 'layout', 'sidebarRightTabs', 'workspaces', 'uiWorkspace'],
       apply(ctx) {
         clientCtx = ctx;
 
@@ -5062,63 +5084,6 @@ select.erw-select:focus, textarea.erw-work-input:focus, textarea.erw-textarea:fo
           ctx.slots.register({ name: 'sidebar.right.pane.tab', key: RIGHT_ID }, WorkspacePanel),
         );
 
-        /* @ 触发源：工作台条目直接进对话，选中插入引用 chip，发送时展开正文。 */
-        if (ctx.inputTriggers && typeof ctx.inputTriggers.registerSource === 'function') {
-          ctx.effect(() => ctx.inputTriggers.registerSource({
-            trigger: '@',
-            name: 'erw-workbench',
-            order: 30,
-            showGroupTitle: true,
-            async candidates(_session, req) {
-              const query = String(req?.query ?? '').trim();
-              const toCandidate = (item) => ({
-                name: item.id,
-                label: item.title || item.id,
-                description: [kindLabel(item.kind), item.project].filter(Boolean).join(' · '),
-                icon: 'file',
-                value: `entry:${item.id}`,
-              });
-              try {
-                // 空查询时列最近条目，输入关键词后走全文检索
-                const data = query
-                  ? await api(`/search?q=${encodeURIComponent(query)}&limit=12`)
-                  : await api('/entries?limit=8');
-                return (data.items ?? []).filter((item) => item.id).map(toCandidate);
-              } catch {
-                return [];
-              }
-            },
-            onPick(pick) {
-              const candidate = pick?.candidate ?? {};
-              const label = candidate.label || candidate.name || '工作台条目';
-              return {
-                insert: {
-                  source: 'erw-workbench',
-                  ref: String(candidate.value || candidate.name || ''),
-                  label,
-                  appearance: 'file',
-                  clipboardText: `@${label}`,
-                },
-              };
-            },
-            codec: {
-              clipboardText(ref) {
-                return `@${ref}`;
-              },
-              async serialize(ref) {
-                const [kind, id] = String(ref ?? '').split(':');
-                if (kind !== 'entry' || !id) return String(ref ?? '');
-                try {
-                  const data = await api(`/entry?id=${encodeURIComponent(id)}`);
-                  const entry = data?.entry ?? {};
-                  return entryQuote(entry, entry.body);
-                } catch {
-                  return `【工作台条目】${id}（读取失败）`;
-                }
-              },
-            },
-          }), 'erw: @ trigger source');
-        }
       },
     };
   },
