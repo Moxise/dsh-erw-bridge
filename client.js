@@ -17,7 +17,7 @@ window.__ModuleLoader__.load({
 
     const API = '/dsh-erw-bridge/api/v1';
     /** 客户端版本：改 client.js 后必须重启 DSH（刷新页面不会重读文件），这里用于确认是否加载了新代码。 */
-    const CLIENT_VERSION = '0.29.0';
+    const CLIENT_VERSION = '0.29.1';
     const PANEL_ID = 'erw-knowledge';
     /** 右侧栏 tab 类型：kind 决定 openTab 的目标，id 决定 body 的注册键。 */
     const RIGHT_KIND = 'erw-overview';
@@ -3364,6 +3364,7 @@ select.erw-select:focus, textarea.erw-work-input:focus, textarea.erw-textarea:fo
 .erw-work-card-title { font-size: 12.5px; font-weight: 600; line-height: 1.4; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .erw-work-card-excerpt { font-size: 11px; line-height: 1.5; color: var(--dsw-alias-label-secondary); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .erw-work-card-meta { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; font-size: 10px; color: var(--dsw-alias-label-secondary); }
+.erw-work-card-actions { display: flex; justify-content: flex-end; margin-top: 1px; }
 /* 主面板只注入 WORK_CSS，这几类在别处定义，这里补一份避免样式缺失 */
 .erw-kind-dot { flex: 0 0 auto; width: 7px; height: 7px; border-radius: 2px; }
 .erw-entry-cat { padding: 0 5px; border-radius: 4px; border: 1px solid var(--dsw-alias-border-l2); }
@@ -4372,16 +4373,23 @@ select.erw-select:focus, textarea.erw-work-input:focus, textarea.erw-textarea:fo
 
     /** 主面板列表行：类型色点 + 去前缀标题 + 摘要 + 项目/标签/日期。 */
     function WorkRow(props) {
-      const { entry, selected, onOpen } = props;
+      const { entry, selected, onOpen, onQuote } = props;
       const { main, category } = splitTitle(entry.title || entry.name, entry.kind);
       return h(
-        'button',
+        'div',
         {
-          type: 'button',
           className: 'erw-work-card',
           'data-selected': String(selected),
           title: entry.path,
+          role: 'button',
+          tabIndex: 0,
           onClick: () => onOpen(entry),
+          onKeyDown: (event) => {
+            if (event.key === 'Enter' || event.key === ' ') {
+              event.preventDefault();
+              onOpen(entry);
+            }
+          },
         },
         h(
           'div',
@@ -4400,6 +4408,19 @@ select.erw-select:focus, textarea.erw-work-input:focus, textarea.erw-textarea:fo
           { className: 'erw-work-card-meta' },
           entry.projects?.length ? h('span', null, entry.projects.join(' / ')) : h('span', null, '未归属项目'),
           (entry.tags ?? []).slice(0, 3).map((tag) => h('span', { key: tag, className: 'erw-work-tag' }, tag)),
+        ),
+        h(
+          'div',
+          { className: 'erw-work-card-actions' },
+          h('button', {
+            type: 'button',
+            className: 'erw-work-btn',
+            title: '读取正文并复制为对话引用',
+            onClick: (event) => {
+              event.stopPropagation();
+              onQuote?.(entry);
+            },
+          }, '加入对话'),
         ),
       );
     }
@@ -4633,6 +4654,19 @@ select.erw-select:focus, textarea.erw-work-input:focus, textarea.erw-textarea:fo
         }
       }, [flash]);
 
+      /** 列表卡片「加入对话」：先读正文，再连元信息一起复制成引用。 */
+      const quoteEntry = useCallback(async (entry) => {
+        if (!entry) return;
+        let text = '';
+        try {
+          const data = await api(`/file?path=${encodeURIComponent(`Knowledge/${entry.path}`)}`);
+          if (!data.binary) text = stripFrontmatter(String(data.text ?? ''));
+        } catch {
+          text = '';
+        }
+        await copy(entryQuote(entry, text), '条目引用');
+      }, [copy]);
+
       const submitAppend = useCallback(async () => {
         if (!selected?.id || !appendText.trim()) return;
         setBusy(true);
@@ -4841,6 +4875,7 @@ select.erw-select:focus, textarea.erw-work-input:focus, textarea.erw-textarea:fo
                                 entry,
                                 selected: selected?.path === entry.path,
                                 onOpen: openEntry,
+                                onQuote: quoteEntry,
                               }))
                             : h('div', { className: 'erw-work-empty' }, loading ? '正在读取…' : '没有匹配的条目'),
                         ),
