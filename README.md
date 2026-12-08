@@ -47,15 +47,21 @@
 
 ## 安装
 
-### 方式一：从 GitHub 直接安装（推荐）
+### 方式一：在 DSH 里直接安装（推荐）
 
-在 DSH 里让 Agent 执行：
+打开 **设置 → 插件 → 添加插件**，粘贴仓库地址：
+
+```
+https://github.com/Moxise/dsh-erw-bridge
+```
+
+也接受 `github:Moxise/dsh-erw-bridge` 写法。安装器会用 pnpm 拉取仓库并注册 bundle。
+
+也可以让 Agent 代劳：
 
 ```
 plugin_manager install_bundle → target: github:Moxise/dsh-erw-bridge
 ```
-
-或在插件管理器 → 添加插件 → 填入同一 spec。
 
 ### 方式二：克隆后从本地目录安装
 
