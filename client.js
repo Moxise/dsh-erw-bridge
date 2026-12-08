@@ -17,7 +17,7 @@ window.__ModuleLoader__.load({
 
     const API = '/dsh-erw-bridge/api/v1';
     /** 客户端版本：改 client.js 后必须重启 DSH（刷新页面不会重读文件），这里用于确认是否加载了新代码。 */
-    const CLIENT_VERSION = '0.28.0';
+    const CLIENT_VERSION = '0.28.1';
     const PANEL_ID = 'erw-knowledge';
     /** 右侧栏 tab 类型：kind 决定 openTab 的目标，id 决定 body 的注册键。 */
     const RIGHT_KIND = 'erw-overview';
@@ -3715,7 +3715,7 @@ select.erw-select:focus, textarea.erw-work-input:focus, textarea.erw-textarea:fo
           i += 1;
           continue;
         }
-        if (/^\s*(?:[-*_])\s*(?:[-*_])\s*(?:[-*_])/.test(line)) {
+        if (/^\s{0,3}([-*_])(?:\s*\1){2,}\s*$/.test(line)) {
           blocks.push(h('hr', { key: nextKey() }));
           i += 1;
           continue;
