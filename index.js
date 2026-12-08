@@ -49,6 +49,8 @@ const DEFAULTS = {
   pythonPath: '',
   // 文献拆解专用模型（`provider/model`）；留空跟随 DSH 当前默认模型。
   literatureModel: '',
+  // 工作台项目 → 实际工程目录，用于撰写日志/报告时拉取项目进展。
+  projectDirs: {},
 };
 
 /** 工作台 MCP 工具全名。 */
@@ -788,7 +790,7 @@ export function apply(host, rawConfig) {
     '    "title": "知识点名称，中文，12 字以内，不要带「知识-」「方法-」这类前缀",',
     '    "category": "方法|原理|模型|架构|数据集 之一",',
     '    "summary": "这条知识本身讲什么，60-160 字，可直接作为知识条目摘要",',
-    '    "body": "展开说明，Markdown，2-4 段：核心思路 / 关键公式或步骤 / 适用条件与边界",',
+    '    "body": "展开说明，Markdown，2-4 个 ### 小节（例：适用前提与符号 / 原理与公式 / 实现与用法 / 易错点与边界，按文献实际取舍）；可用表格与公式",',
     '    "prerequisites": ["读懂它需要的前置知识，0-3 条，每条 10 字以内"],',
     '    "evidence": "文献中的依据（章节、图号、表号或实验名）"',
     '  }],',
@@ -797,6 +799,7 @@ export function apply(host, rawConfig) {
     '}',
     '要求：knowledge 取 3-6 条，覆盖文献最核心的贡献，不要面面俱到；prerequisites 只写真正卡住理解的概念，没有就给空数组；',
     '不要编造文献里没有的数字、公式或结论，信息不足时宁可写「文献未给出」。',
+    '这些知识点会直接写成知识库笔记：摘要控制在 160 字内并写清适用边界，正文用 ### 小节组织（不要用 ##）。',
   ].join('\n');
 
   /** 从模型输出里抠出 JSON：容忍代码块围栏、前后说明文字与结尾多余字符。 */
@@ -1141,6 +1144,8 @@ export function apply(host, rawConfig) {
       if (!result.created) result.created = mtime;
       if (!result.updated) result.updated = result.created;
       result.excerpt = buildExcerpt(body);
+      // 二级标题清单：模板体检用（扫描时顺带取出，避免再读一遍文件）。
+      result.headings = [...body.matchAll(/^##\s+(.+?)\s*$/gm)].map((match) => match[1].trim()).slice(0, 24);
       META_CACHE.set(absolute, { stamp, meta: result });
       return result;
     } catch {
@@ -1221,6 +1226,7 @@ export function apply(host, rawConfig) {
         result.entries.push({
           path: toRelative(absolute, child),
           name: entry.name,
+          id: meta.id,
           title: meta.title,
           kind,
           projects: meta.projects,
@@ -1231,6 +1237,7 @@ export function apply(host, rawConfig) {
           marks: meta.marks,
           pinned: meta.pinned,
           excerpt: meta.excerpt,
+          headings: meta.headings ?? [],
           authors: meta.authors,
           year: meta.year,
           venue: meta.venue,
@@ -1505,6 +1512,335 @@ export function apply(host, rawConfig) {
     return `${text.slice(0, headLength)}\n\n……（中间部分已省略）……\n\n${text.slice(-tailLength)}`;
   }
 
+  // ---------------------------------------------------------------- 项目目录
+
+  /** 遍历项目目录时固定跳过的目录：依赖、缓存、产物构建目录。 */
+  const DIGEST_SKIP = new Set([
+    'node_modules', '.git', '__pycache__', '.cache', '.pytest_cache', '.playwright-mcp',
+    '.scratch', '.idea', '.vscode', 'dist', 'build', '.venv', 'venv', '.mypy_cache', '.ruff_cache',
+  ]);
+  /** 改动清单里不具信息量的文件类型（二进制、缓存、日志）。 */
+  const DIGEST_FILE_SKIP = /\.(pyc|pyo|log|tmp|png|jpe?g|gif|bmp|webp|zip|tar|gz|exe|dll|so|dylib|pdf|docx|xlsx|pptx|npy|npz|pkl|h5|mp4|avi)$/i;
+  /** 一次采集最多看多少个文件条目，避免大仓库把面板拖死。 */
+  const DIGEST_MAX_FILES = 4000;
+  const DIGEST_MAX_ENTRIES = 6000;
+  /** 喂给模型的改动文件清单条数。 */
+  const DIGEST_LIST_FILES = 25;
+
+  /** 跑一条 git 命令；不是仓库、没装 git、命令失败都返回 null。 */
+  function runGit(dir, args, timeout = 20_000) {
+    try {
+      const result = spawnSync('git', ['-C', dir, ...args], {
+        encoding: 'utf8',
+        timeout,
+        maxBuffer: 8 * 1024 * 1024,
+        windowsHide: true,
+      });
+      if (result.error || result.status !== 0) return null;
+      return String(result.stdout ?? '');
+    } catch {
+      return null;
+    }
+  }
+
+  function isoDay(date) {
+    return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+  }
+
+  /**
+   * 采集一个项目目录在最近 N 天的活动：git 提交、未提交改动、改动文件（按目录聚合 + 代表文件）。
+   * 不是 git 仓库时只靠文件 mtime，仍能反映「最近动了什么」。
+   */
+  function collectProjectActivity(dir, days) {
+    const sinceDate = new Date(Date.now() - days * 24 * 3600 * 1000);
+    const sinceDay = isoDay(sinceDate);
+    const isGit = fs.existsSync(path.join(dir, '.git'));
+    let branch = '';
+    const commits = [];
+    const changes = [];
+    const recentCommits = [];
+    if (isGit) {
+      branch = (runGit(dir, ['rev-parse', '--abbrev-ref', 'HEAD']) ?? '').trim();
+      const log = runGit(dir, ['log', `--since=${sinceDay} 00:00`, '--pretty=%h|%ad|%s', '--date=short', '-n', '80']);
+      if (log) {
+        for (const line of log.split('\n')) {
+          if (!line.trim()) continue;
+          const first = line.indexOf('|');
+          const second = line.indexOf('|', first + 1);
+          if (first < 0 || second < 0) continue;
+          commits.push({
+            hash: line.slice(0, first),
+            date: line.slice(first + 1, second),
+            subject: line.slice(second + 1).trim(),
+          });
+        }
+      }
+      // 很多项目不常提交：窗口内没提交时把最近几条带上，标注「早于时间窗」，仍能反映方向。
+      if (!commits.length) {
+        const fallback = runGit(dir, ['log', '--pretty=%h|%ad|%s', '--date=short', '-n', '3']);
+        if (fallback) {
+          for (const line of fallback.split('\n')) {
+            if (!line.trim()) continue;
+            const first = line.indexOf('|');
+            const second = line.indexOf('|', first + 1);
+            if (first < 0 || second < 0) continue;
+            recentCommits.push({
+              hash: line.slice(0, first),
+              date: line.slice(first + 1, second),
+              subject: line.slice(second + 1).trim(),
+            });
+          }
+        }
+      }
+      const status = runGit(dir, ['status', '--short']);
+      if (status) {
+        for (const line of status.split('\n')) {
+          if (line.trim()) changes.push(line.trim());
+          if (changes.length >= 40) break;
+        }
+      }
+    }
+
+    const files = [];
+    const stack = [dir];
+    let visited = 0;
+    while (stack.length && files.length < DIGEST_MAX_FILES && visited < DIGEST_MAX_ENTRIES) {
+      const current = stack.pop();
+      let entries = [];
+      try {
+        entries = fs.readdirSync(current, { withFileTypes: true });
+      } catch {
+        continue;
+      }
+      for (const entry of entries) {
+        visited += 1;
+        if (visited > DIGEST_MAX_ENTRIES) break;
+        if (entry.name.startsWith('.') || DIGEST_SKIP.has(entry.name)) continue;
+        const child = path.join(current, entry.name);
+        if (entry.isDirectory()) {
+          stack.push(child);
+          continue;
+        }
+        if (!entry.isFile() || DIGEST_FILE_SKIP.test(entry.name)) continue;
+        let stat;
+        try {
+          stat = fs.statSync(child);
+        } catch {
+          continue;
+        }
+        if (stat.mtimeMs < sinceDate.getTime()) continue;
+        files.push({
+          path: path.relative(dir, child).split(path.sep).join('/'),
+          mtime: stat.mtime.toISOString(),
+        });
+      }
+    }
+    files.sort((a, b) => String(b.mtime).localeCompare(String(a.mtime)));
+
+    const byTop = {};
+    for (const file of files) {
+      const top = file.path.includes('/') ? file.path.split('/')[0] : '（根目录）';
+      byTop[top] = (byTop[top] ?? 0) + 1;
+    }
+    return {
+      dir,
+      days,
+      since: sinceDay,
+      isGit,
+      branch,
+      commits,
+      recentCommits,
+      changes,
+      fileCount: files.length,
+      byTop,
+      topFiles: files.slice(0, DIGEST_LIST_FILES),
+    };
+  }
+
+  /** 把采集结果压成给模型的材料：控制长度，保留能还原「做了什么」的信息。 */
+  function formatActivity(activity, projectName) {
+    const lines = [
+      `项目：${projectName || '（未命名）'}`,
+      `目录：${activity.dir}`,
+      `时间窗：近 ${activity.days} 天（${activity.since} 起）`,
+      activity.isGit ? `git 分支：${activity.branch || '（未知）'}` : '不是 git 仓库，只能依据文件改动时间判断',
+      '',
+    ];
+    if (activity.commits.length) {
+      lines.push(`提交记录（${activity.commits.length} 条）：`);
+      for (const commit of activity.commits.slice(0, 40)) lines.push(`- ${commit.date} ${commit.subject}`);
+      if (activity.commits.length > 40) lines.push(`- ……另有 ${activity.commits.length - 40} 条`);
+    } else {
+      lines.push('提交记录：时间窗内没有新提交');
+      if (activity.recentCommits?.length) {
+        lines.push('（以下提交早于时间窗，仅供参考项目方向）');
+        for (const commit of activity.recentCommits) lines.push(`- ${commit.date} ${commit.subject}`);
+      }
+    }
+    lines.push('');
+    if (activity.changes.length) {
+      lines.push(`未提交改动（${activity.changes.length} 项，代表正在进行的工作）：`);
+      for (const line of activity.changes.slice(0, 30)) lines.push(`- ${line}`);
+    } else if (activity.isGit) {
+      lines.push('未提交改动：工作区干净');
+    }
+    lines.push('');
+    lines.push(`改动文件：共 ${activity.fileCount} 个`);
+    const tops = Object.entries(activity.byTop).sort((a, b) => b[1] - a[1]).slice(0, 12);
+    if (tops.length) lines.push(`按目录分布：${tops.map(([key, count]) => `${key} ${count}`).join('、')}`);
+    if (activity.topFiles.length) {
+      lines.push('代表性文件（最近改动）：');
+      for (const file of activity.topFiles) lines.push(`- ${file.path}（${String(file.mtime).slice(0, 10)}）`);
+    }
+    return lines.join('\n');
+  }
+
+  const PROJECT_DIGEST_SYSTEM = [
+    '你是科研项目的进展梳理助手。输入是一个工程/代码目录在指定时间窗内的活动记录：git 提交、未提交改动、改动文件的目录分布与代表文件。',
+    '请把这段时间的工作梳理成一条中文进展日志，供研究者归档进知识库。',
+    '只输出 Markdown 正文，不要输出总标题，不要代码块围栏。结构固定为三个二级标题：## 今日进展、## 问题与阻塞、## 下一步。',
+    '按「做了什么 → 推进到什么程度」写，还原功能与能力的进展；不要罗列文件名，也不要把「改了若干文件」当成进展。',
+    '只依据给出的材料推断；材料不足以判断动机、结论或数字时，如实写「待补充」，不要编造实验结果。',
+  ].join('\n');
+  /** 工作台项目名：优先读 projects.json，读不到就退回 Projects 目录扫描。 */
+  function workbenchProjectNames() {
+    const fromFile = projectNamesFromFile(workbenchRoot());
+    if (fromFile.length) return fromFile;
+    try {
+      const dir = path.join(workspaceContentRoot(), 'Projects');
+      if (!isDir(dir)) return [];
+      return fs.readdirSync(dir, { withFileTypes: true })
+        .filter((entry) => entry.isDirectory() && !entry.name.startsWith('.') && !TREE_SKIP.has(entry.name))
+        .map((entry) => entry.name)
+        .sort((a, b) => a.localeCompare(b, 'zh-Hans-CN'));
+    } catch {
+      return [];
+    }
+  }
+
+  /**
+   * 读 `projectDirs` 配置并归一成「项目名 → 目录数组」。
+   * 兼容早期只存一个字符串的写法；空值视为没绑定。
+   */
+  function readProjectDirs() {
+    const raw = cfg.projectDirs;
+    const result = {};
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return result;
+    for (const [name, value] of Object.entries(raw)) {
+      const key = String(name ?? '').trim();
+      if (!key) continue;
+      const list = (Array.isArray(value) ? value : [value])
+        .map((item) => String(item ?? '').trim().replace(/^file:\/\//i, ''))
+        .filter(Boolean);
+      if (list.length) result[key] = [...new Set(list)];
+    }
+    return result;
+  }
+
+  /** 一个目录的现状：是否存在、是不是 git 仓库、最后一次提交。 */
+  function inspectDir(dir) {
+    const value = String(dir ?? '').trim();
+    const base = { dir: value, exists: false, isGit: false, lastCommit: '' };
+    if (!value) return base;
+    try {
+      if (!fs.statSync(value).isDirectory()) return base;
+    } catch {
+      return base;
+    }
+    const isGit = fs.existsSync(path.join(value, '.git'));
+    const lastCommit = isGit ? String(runGit(value, ['log', '-n', '1', '--pretty=%ad %s', '--date=short']) ?? '').trim() : '';
+    return { ...base, exists: true, isGit, lastCommit };
+  }
+
+  /** 一个项目名下的全部绑定目录，带状态。 */
+  function describeProjectDirs(name, dirs) {
+    const list = (Array.isArray(dirs) ? dirs : [dirs]).filter(Boolean);
+    const items = list.map(inspectDir);
+    return {
+      name,
+      dirs: items,
+      // 兼容只关心单个目录的调用方
+      dir: items[0]?.dir ?? '',
+      exists: items.some((item) => item.exists),
+      isGit: items.some((item) => item.isGit),
+      lastCommit: items.find((item) => item.lastCommit)?.lastCommit ?? '',
+    };
+  }
+
+  /** 候选目录：常见工程根下的一级目录，给设置页做输入提示。 */
+  function candidateDirs() {
+    const roots = [];
+    for (const value of [String(process.env.ERW_PROJECT_ROOT ?? '').trim(), 'D:/Project', 'D:/Projects', 'D:/Work']) {
+      if (value) roots.push(value);
+    }
+    try {
+      roots.push(path.dirname(workspaceContentRoot()));
+    } catch {
+      // 工作台根不可用时忽略
+    }
+    const seen = new Set();
+    const rows = [];
+    for (const root of roots) {
+      if (!root || !isDir(root) || seen.has(path.resolve(root))) continue;
+      seen.add(path.resolve(root));
+      let entries = [];
+      try {
+        entries = fs.readdirSync(root, { withFileTypes: true });
+      } catch {
+        continue;
+      }
+      for (const entry of entries) {
+        if (!entry.isDirectory() || entry.name.startsWith('.') || TREE_SKIP.has(entry.name)) continue;
+        const full = path.join(root, entry.name).split(path.sep).join('/');
+        if (rows.some((row) => row.path === full)) continue;
+        rows.push({ name: entry.name, path: full, isGit: fs.existsSync(path.join(root, entry.name, '.git')) });
+      }
+    }
+    return rows.sort((a, b) => a.name.localeCompare(b.name, 'zh-Hans-CN'));
+  }
+
+  /** 把多个目录的采集结果压成一份给模型的材料。 */
+  function formatActivities(activities, projectName) {
+    if (activities.length === 1) return formatActivity(activities[0], projectName);
+    const lines = [
+      `项目：${projectName || '（未命名）'}`,
+      `共 ${activities.length} 个工程目录，时间窗：近 ${activities[0].days} 天（${activities[0].since} 起）`,
+    ];
+    const totalCommits = activities.reduce((sum, item) => sum + item.commits.length, 0);
+    const totalFiles = activities.reduce((sum, item) => sum + item.fileCount, 0);
+    const totalChanges = activities.reduce((sum, item) => sum + item.changes.length, 0);
+    lines.push(`合计：${totalCommits} 条提交、${totalChanges} 项未提交改动、${totalFiles} 个改动文件`);
+    for (const activity of activities) {
+      lines.push('', `## 目录：${activity.dir}`);
+      lines.push(formatActivity(activity, projectName));
+    }
+    return lines.join('\n');
+  }
+
+  /** 把前置概念解析成库内条目名：命中写规范标题，没命中保留概念名。 */
+  function knowledgeResolver(root) {
+    const titles = new Map();
+    try {
+      const entries = scanEntries(path.join(root, 'Knowledge'), { nodes: 0 }).entries;
+      for (const entry of entries) {
+        if (entry.kind !== 'note' || !entry.title) continue;
+        const bare = String(entry.title).replace(/^知识[-—\s]+(?:(?:方法|原理|模型|架构|数据集)[-—\s]+)?/, '').trim();
+        if (bare) titles.set(bare, entry.title);
+      }
+    } catch {
+      // 扫描失败时退回原样输出概念名
+    }
+    return (concept) => {
+      const key = String(concept ?? '').trim();
+      if (!key) return '';
+      if (titles.has(key)) return titles.get(key);
+      for (const [bare, title] of titles) {
+        if (bare.includes(key) || key.includes(bare)) return title;
+      }
+      return key;
+    };
+  }
+
   const uiRoutes = [
     {
       name: 'roots',
@@ -1642,6 +1978,7 @@ export function apply(host, rawConfig) {
             .map((item) => ({
               path: `Knowledge/${item.path}`.replace(/\\/g, '/'),
               name: item.name,
+              id: item.id,
               title: item.title,
               kind: item.kind,
               updated: item.updated,
@@ -1852,6 +2189,12 @@ export function apply(host, rawConfig) {
           }
           const project = String(body?.project ?? '').trim() || String(cfg.defaultProject ?? '').trim();
           const source = String(body?.source ?? '').trim();
+          let resolveRef = (value) => String(value ?? '').trim();
+          try {
+            resolveRef = knowledgeResolver(workspaceContentRoot());
+          } catch {
+            // 工作台根不可用时保留概念名
+          }
           const results = [];
           for (const item of items) {
             const name = String(item?.title ?? '').trim().replace(/^(知识|方法|原理|模型|架构|数据集)[-—\s]+/, '');
@@ -1859,13 +2202,36 @@ export function apply(host, rawConfig) {
               results.push({ ok: false, title: '', error: '知识点标题为空' });
               continue;
             }
-            const sections = [
-              item?.summary ? `## 摘要\n\n${String(item.summary).trim()}` : '',
-              item?.body ? `## 正文\n\n${String(item.body).trim()}` : '',
-              [source ? `- 来源文献：${source}` : '', item?.evidence ? `- 文献依据：${String(item.evidence).trim()}` : '']
-                .filter(Boolean).join('\n'),
-            ].filter(Boolean);
-            const text = sections.length > 2 ? `${sections[0]}\n\n${sections[1]}\n\n## 出处\n\n${sections[2]}` : sections.join('\n\n');
+            // 与知识库既有笔记对齐：摘要 / 正文（### 小节）/ 关联（文献表 + 前置 + 依据）
+            const summary = String(item?.summary ?? '').trim();
+            const bodyText = String(item?.body ?? '').trim();
+            const evidence = String(item?.evidence ?? '').trim();
+            const prerequisites = (Array.isArray(item?.prerequisites) ? item.prerequisites : [])
+              .map((value) => String(value ?? '').trim())
+              .filter(Boolean)
+              .slice(0, 4);
+            const cell = (value) => String(value ?? '').trim().replace(/\|/g, '\\|') || '—';
+            const association = [];
+            if (source) {
+              const meta = body?.sourceMeta && typeof body.sourceMeta === 'object' ? body.sourceMeta : {};
+              const venue = [String(meta.venue ?? '').trim(), String(meta.year ?? '').trim()].filter(Boolean).join(', ');
+              association.push('| 文献 | 作者 | 出处 | DOI |');
+              association.push('| --- | --- | --- | --- |');
+              association.push(`| ${cell(source)} | ${cell(meta.authors)} | ${cell(venue)} | ${cell(meta.doi)} |`);
+            }
+            if (prerequisites.length) {
+              if (association.length) association.push('');
+              association.push(`**前置知识**：${prerequisites.map((value) => resolveRef(value)).filter(Boolean).join(' · ')}`);
+            }
+            if (evidence) {
+              if (association.length) association.push('');
+              association.push(`**文献依据**：${evidence}`);
+            }
+            const pieces = [];
+            if (summary) pieces.push(`## 摘要\n\n${summary}`);
+            if (bodyText) pieces.push(`## 正文\n\n${bodyText}`);
+            if (association.length) pieces.push(`## 关联\n\n${association.join('\n')}`);
+            const text = pieces.join('\n\n');
             const tags = ['文献拆解'];
             for (const value of Array.isArray(item?.prerequisites) ? item.prerequisites : []) {
               const tag = String(value ?? '').trim();
@@ -1904,6 +2270,102 @@ export function apply(host, rawConfig) {
           });
         } catch (error) {
           sendJson(response, 502, { saved: 0, error: error instanceof Error ? error.message : String(error) });
+        }
+      },
+    },
+    {
+      name: 'project-dirs',
+      method: 'GET',
+      handler: async (_request, response) => {
+        const projects = workbenchProjectNames();
+        const dirs = readProjectDirs();
+        const rows = projects.map((name) => describeProjectDirs(name, dirs[name]));
+        // 工作台已删掉项目但配置里还留着时也列出来，方便就地清理。
+        for (const name of Object.keys(dirs)) {
+          if (!projects.includes(name)) rows.push(describeProjectDirs(name, dirs[name]));
+        }
+        sendJson(response, 200, { projects, dirs, rows, candidates: candidateDirs() });
+      },
+    },
+    {
+      name: 'project-digest',
+      method: 'POST',
+      handler: async (request, response) => {
+        try {
+          const body = await readJsonBody(request);
+          const project = String(body?.project ?? '').trim();
+          const directories = (() => {
+            const configured = readProjectDirs()[project] ?? [];
+            if (Array.isArray(body?.dirs) && body.dirs.length) return body.dirs.map((item) => String(item ?? '').trim()).filter(Boolean);
+            if (body?.dir) return [String(body.dir).trim()];
+            return configured;
+          })();
+          if (!directories.length) {
+            sendJson(response, 400, { ok: false, error: '该项目还没有绑定工程目录，请先在设置里填写' });
+            return;
+          }
+          const days = Math.min(60, Math.max(1, Number(body?.days ?? 7) || 7));
+          const activities = [];
+          const skipped = [];
+          for (const raw of [...new Set(directories)]) {
+            const absolute = path.resolve(raw);
+            let stat;
+            try {
+              stat = fs.statSync(absolute);
+            } catch {
+              skipped.push({ dir: absolute, reason: '目录不存在' });
+              continue;
+            }
+            if (!stat.isDirectory()) {
+              skipped.push({ dir: absolute, reason: '不是文件夹' });
+              continue;
+            }
+            activities.push(collectProjectActivity(absolute, days));
+          }
+          if (!activities.length) {
+            sendJson(response, 400, {
+              ok: false,
+              error: `绑定的目录都不可用：${skipped.map((item) => `${item.dir}（${item.reason}）`).join('；')}`,
+            });
+            return;
+          }
+          const stats = {
+            commits: activities.reduce((sum, item) => sum + item.commits.length, 0),
+            changes: activities.reduce((sum, item) => sum + item.changes.length, 0),
+            files: activities.reduce((sum, item) => sum + item.fileCount, 0),
+            isGit: activities.some((item) => item.isGit),
+            since: activities[0].since,
+            dirs: activities.length,
+          };
+          const empty = !stats.commits && !stats.changes && !stats.files;
+          if (empty) {
+            sendJson(response, 200, {
+              ok: true,
+              empty: true,
+              digest: '',
+              project,
+              dirs: activities.map((item) => item.dir),
+              days,
+              stats,
+              skipped,
+            });
+            return;
+          }
+          const material = formatActivities(activities, project);
+          const result = await llmComplete(PROJECT_DIGEST_SYSTEM, material, AbortSignal.timeout(240_000), 3000);
+          sendJson(response, 200, {
+            ok: true,
+            digest: result.text,
+            project,
+            dirs: activities.map((item) => item.dir),
+            days,
+            stats,
+            skipped,
+            model: `${result.provider}/${result.model}`,
+          });
+        } catch (error) {
+          const message = error instanceof Error ? error.message : String(error);
+          sendJson(response, 502, { ok: false, error: message });
         }
       },
     },
@@ -2084,6 +2546,66 @@ export function apply(host, rawConfig) {
       },
     },
     {
+      name: 'fs/list',
+      method: 'GET',
+      handler: async (request, response) => {
+        try {
+          const params = queryParams(request);
+          const raw = String(params.get('path') ?? '').trim();
+          if (!raw) {
+            // 未指定路径：Windows 列盘符，其它平台从根开始
+            if (process.platform === 'win32') {
+              const dirs = [];
+              for (const letter of 'CDEFGHIJKLMNOPQRSTUVWXYZ') {
+                const drive = `${letter}:/`;
+                if (isDir(drive)) dirs.push({ name: `${letter}:`, path: drive, isGit: false });
+              }
+              sendJson(response, 200, { path: '', parent: '', dirs, drives: true });
+              return;
+            }
+            sendJson(response, 200, { path: '/', parent: '', dirs: [], drives: false });
+            return;
+          }
+          const absolute = path.resolve(raw.replace(/^file:\/\//i, ''));
+          if (!isDir(absolute)) {
+            sendJson(response, 400, { error: '目录不存在' });
+            return;
+          }
+          let entries = [];
+          try {
+            entries = fs.readdirSync(absolute, { withFileTypes: true });
+          } catch (error) {
+            sendJson(response, error && (error.code === 'EACCES' || error.code === 'EPERM') ? 403 : 400, {
+              error: error && (error.code === 'EACCES' || error.code === 'EPERM') ? '没有读取权限' : '读取目录失败',
+            });
+            return;
+          }
+          // 只列目录，不暴露文件内容；隐藏目录与依赖缓存跳过
+          const dirs = entries
+            .filter((entry) => entry.isDirectory() && !entry.name.startsWith('.') && !TREE_SKIP.has(entry.name))
+            .map((entry) => {
+              const child = path.join(absolute, entry.name);
+              return {
+                name: entry.name,
+                path: child.split(path.sep).join('/'),
+                isGit: fs.existsSync(path.join(child, '.git')),
+              };
+            })
+            .sort((a, b) => a.name.localeCompare(b.name, 'zh-Hans-CN'))
+            .slice(0, 400);
+          const parent = path.dirname(absolute);
+          sendJson(response, 200, {
+            path: absolute.split(path.sep).join('/'),
+            parent: parent === absolute ? '' : parent.split(path.sep).join('/'),
+            dirs,
+            drives: false,
+          });
+        } catch (error) {
+          sendJson(response, 400, { error: error instanceof Error ? error.message : String(error) });
+        }
+      },
+    },
+    {
       name: 'settings',
       method: 'GET',
       handler: async (_request, response) => {
@@ -2099,6 +2621,7 @@ export function apply(host, rawConfig) {
           literatureModelOverride: override,
           literatureModelEffective: override ?? current ?? null,
           defaultModel: current ?? null,
+          projectDirs: readProjectDirs(),
         });
       },
     },
@@ -2154,7 +2677,7 @@ export function apply(host, rawConfig) {
         try {
           const body = await readJsonBody(request);
           const has = (key) => body !== null && typeof body === 'object' && Object.prototype.hasOwnProperty.call(body, key);
-          if (!has('workspaceRoot') && !has('literatureModel')) {
+          if (!has('workspaceRoot') && !has('literatureModel') && !has('projectDirs')) {
             sendJson(response, 400, { saved: false, error: '没有要保存的设置' });
             return;
           }
@@ -2181,6 +2704,41 @@ export function apply(host, rawConfig) {
               return;
             }
             patch.literatureModel = raw;
+          }
+          if (has('projectDirs')) {
+            const value = body.projectDirs;
+            if (value === null || typeof value !== 'object' || Array.isArray(value)) {
+              sendJson(response, 400, { saved: false, error: 'projectDirs 必须是「项目名 → 目录或目录数组」的对象' });
+              return;
+            }
+            const next = {};
+            for (const [rawName, rawValue] of Object.entries(value)) {
+              const key = String(rawName ?? '').trim();
+              if (!key) continue;
+              const list = (Array.isArray(rawValue) ? rawValue : [rawValue])
+                .map((item) => String(item ?? '').trim())
+                .filter(Boolean);
+              if (!list.length) continue; // 空值表示解绑
+              const resolved = [];
+              for (const dir of list) {
+                const absolute = path.resolve(dir.replace(/^file:\/\//i, ''));
+                let stat;
+                try {
+                  stat = fs.statSync(absolute);
+                } catch {
+                  sendJson(response, 400, { saved: false, error: `「${key}」的目录不存在：${absolute}` });
+                  return;
+                }
+                if (!stat.isDirectory()) {
+                  sendJson(response, 400, { saved: false, error: `「${key}」的路径不是文件夹：${absolute}` });
+                  return;
+                }
+                const normalized = absolute.split(path.sep).join('/');
+                if (!resolved.includes(normalized)) resolved.push(normalized);
+              }
+              next[key] = resolved;
+            }
+            patch.projectDirs = next;
           }
           const entry = host.fiber?.entry;
           const editor = typeof host.get === 'function' ? host.get('configEditor') : undefined;

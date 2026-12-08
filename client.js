@@ -74,6 +74,159 @@ window.__ModuleLoader__.load({
 
     /* ------------------------------------------------------ 右侧栏工作台面板 */
 
+
+    /* ---------------------------------------------------------- 设计系统 */
+    /* 控件 token 与统一形状：改这里就能全局生效，见 docs/Design.md */
+    const UI_CSS = `
+.erw-panel, .erw-work, .erw-picker {
+  --erw-accent: #3b82f6;
+  --erw-accent-hover: #2f6fe0;
+  --erw-accent-soft: rgba(59, 130, 246, .12);
+  --erw-radius-sm: 6px;
+  --erw-radius-md: 8px;
+  --erw-radius-lg: 10px;
+  --erw-radius-pill: 999px;
+  --erw-ctl-height: 28px;
+  --erw-ctl-height-sm: 28px;
+  --erw-border: var(--dsw-alias-border-l2, rgba(127, 127, 127, .24));
+  --erw-surface: rgba(127, 127, 127, .10);
+  --erw-surface-hover: rgba(127, 127, 127, .18);
+}
+/* 按钮：默认浅底无边框；data-primary 实心品牌色 */
+.erw-work-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: var(--erw-ctl-height-sm);
+  box-sizing: border-box;
+  padding: 0 10px;
+  border: 1px solid transparent;
+  border-radius: var(--erw-radius-sm);
+  background: var(--erw-surface);
+  color: var(--dsw-alias-label-primary);
+  font-family: inherit;
+  font-size: 11.5px;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background .12s ease, color .12s ease;
+}
+.erw-work-btn:hover:not(:disabled) { background: var(--erw-surface-hover); }
+.erw-work-btn[data-primary="true"] { background: var(--erw-accent); color: #fff; font-weight: 500; }
+.erw-work-btn[data-primary="true"]:hover:not(:disabled) { background: var(--erw-accent-hover); }
+.erw-work-btn:disabled { opacity: .45; cursor: default; }
+/* 输入框与下拉：同高、同圆角、同边框 */
+input.erw-work-input, select.erw-work-select, input.erw-search, select.erw-select, input.erw-ctl-input {
+  height: var(--erw-ctl-height);
+  box-sizing: border-box;
+  padding: 0 9px;
+  border: 1px solid var(--erw-border);
+  border-radius: var(--erw-radius-md);
+  background-color: var(--dsw-alias-bg-layer-1);
+  color: var(--dsw-alias-label-primary);
+  font-family: inherit;
+  font-size: 12px;
+  outline: none;
+}
+textarea.erw-work-input, textarea.erw-textarea {
+  box-sizing: border-box;
+  padding: 6px 9px;
+  border: 1px solid var(--erw-border);
+  border-radius: var(--erw-radius-md);
+  background-color: var(--dsw-alias-bg-layer-1);
+  color: var(--dsw-alias-label-primary);
+  font-family: inherit;
+  font-size: 12px;
+  line-height: 1.6;
+  outline: none;
+  resize: vertical;
+}
+input.erw-work-input:focus, select.erw-work-select:focus, input.erw-search:focus,
+select.erw-select:focus, textarea.erw-work-input:focus, textarea.erw-textarea:focus {
+  border-color: var(--erw-accent);
+}
+/* 图标按钮：无边框、方角小圆角 */
+.erw-icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--erw-ctl-height-sm);
+  height: var(--erw-ctl-height-sm);
+  box-sizing: border-box;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: var(--erw-radius-sm);
+  background: transparent;
+  color: var(--dsw-alias-label-secondary);
+  cursor: pointer;
+}
+.erw-icon-btn:hover:not(:disabled) { background: var(--erw-surface-hover); color: var(--dsw-alias-label-primary); }
+.erw-icon-btn:disabled { opacity: .45; cursor: default; }
+/* 胶囊筛选/标签 */
+.erw-chip, .erw-work-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: var(--erw-ctl-height-sm);
+  box-sizing: border-box;
+  padding: 0 10px;
+  border: 1px solid transparent;
+  border-radius: var(--erw-radius-pill);
+  background: var(--erw-surface);
+  color: var(--dsw-alias-label-secondary);
+  font-family: inherit;
+  font-size: 11px;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background .12s ease, color .12s ease, border-color .12s ease;
+}
+.erw-chip:hover:not(:disabled), .erw-work-chip:hover:not(:disabled) { background: var(--erw-surface-hover); color: var(--dsw-alias-label-primary); }
+.erw-chip[data-active="true"], .erw-work-chip[data-active="true"] { background: var(--erw-accent); border-color: var(--erw-accent); color: #fff; font-weight: 500; }
+.erw-chip[data-active="true"]:hover, .erw-work-chip[data-active="true"]:hover { background: var(--erw-accent-hover); border-color: var(--erw-accent-hover); }
+.erw-chip-active, .erw-chip-active:hover { color: var(--erw-accent); background: var(--erw-accent-soft); border-color: rgba(59, 130, 246, .35); }
+.erw-chip:disabled, .erw-work-chip:disabled { opacity: .45; cursor: default; }
+/* 删除/关闭：小方钮，hover 变红 */
+.erw-dir-del {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: none;
+  border-radius: var(--erw-radius-sm);
+  background: transparent;
+  color: var(--dsw-alias-label-secondary);
+  font-size: 13px;
+  line-height: 1;
+  cursor: pointer;
+}
+.erw-dir-del:hover:not(:disabled) { background: rgba(229, 72, 77, .14); color: var(--dsw-alias-state-error-primary, #e5484d); }
+/* 侧边导航项 */
+.erw-rail-item {
+  height: 30px;
+  box-sizing: border-box;
+  padding: 0 8px;
+  border: none;
+  border-left: 2px solid transparent;
+  border-radius: 0 var(--erw-radius-sm) var(--erw-radius-sm) 0;
+  background: transparent;
+  color: var(--dsw-alias-label-secondary);
+  font-family: inherit;
+  font-size: 11.5px;
+  text-align: left;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.erw-rail-item:hover { background: var(--erw-surface); color: var(--dsw-alias-label-primary); }
+.erw-rail-item[data-active="true"] { border-left-color: var(--erw-accent); background: var(--erw-surface); color: var(--dsw-alias-label-primary); font-weight: 600; }
+/* 卡片与列表项统一圆角 */
+.erw-panel-card, .erw-work-project, .erw-work-card, .erw-entry, .erw-pcard, .erw-dir-editor, .erw-lit-card, .erw-layer {
+  border-radius: var(--erw-radius-lg);
+}
+`;
+
     const PANEL_CSS = `
 .erw-panel { font-size: 12px; color: var(--dsw-alias-label-primary); }
 .erw-head { display: flex; align-items: center; gap: 8px; }
@@ -116,8 +269,8 @@ window.__ModuleLoader__.load({
 .erw-tab[data-active="true"] { color: var(--dsw-alias-label-primary); border-bottom-color: var(--dsw-alias-brand-primary); font-weight: 600; }
 .erw-row-actions { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 .erw-chips { display: flex; flex-wrap: wrap; gap: 4px; }
-.erw-chip { font-size: 11px; padding: 2px 8px; border: 1px solid var(--dsw-alias-border-l2); border-radius: 999px; background: transparent; color: var(--dsw-alias-label-secondary); cursor: pointer; font-family: inherit; }
-.erw-chip:hover { color: var(--dsw-alias-label-primary); background: var(--dsw-alias-interactive-bg-hover, var(--dsw-alias-bg-layer-1)); }
+.erw-chip { font-size: 11px; line-height: 18px; padding: 2px 10px; border: 1px solid transparent; border-radius: 999px; background: rgba(127,127,127,.10); color: var(--dsw-alias-label-secondary); cursor: pointer; font-family: inherit; white-space: nowrap; transition: background .12s ease, color .12s ease, border-color .12s ease; }
+.erw-chip:hover { color: var(--dsw-alias-label-primary); background: rgba(127,127,127,.18); }
 .erw-analysis { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; padding: 2px 0; }
 .erw-cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
 .erw-card { border: 1px solid var(--dsw-alias-border-l2); border-radius: 8px; background: var(--dsw-alias-bg-layer-1); padding: 7px 8px; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
@@ -136,7 +289,7 @@ window.__ModuleLoader__.load({
 .erw-kind-stat { display: inline-flex; align-items: baseline; gap: 5px; font-size: 11px; color: var(--dsw-alias-label-secondary); padding: 4px 8px; border: 1px solid var(--dsw-alias-border-l2); border-radius: 7px; }
 .erw-kind-stat b { font-size: 13px; color: var(--dsw-alias-label-primary); }
 .erw-settings { display: flex; flex-direction: column; gap: 8px; flex: 1; min-height: 0; overflow-y: auto; padding: 2px 0; }
-.erw-select { width: 100%; box-sizing: border-box; font-size: 12px; padding: 5px 8px; border: 1px solid var(--dsw-alias-border-l2); border-radius: 8px; background: var(--dsw-alias-bg-layer-1); color: var(--dsw-alias-label-primary); outline: none; font-family: inherit; }
+.erw-select { width: 100%; box-sizing: border-box; font-size: 12px; padding: 5px 8px; border: 1px solid var(--dsw-alias-border-l2); border-radius: 8px; background-color: var(--dsw-alias-bg-layer-1); color: var(--dsw-alias-label-primary); outline: none; font-family: inherit; background-image: url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath fill='%239a9a9a' d='M0 0h10L5 6z'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 9px center; appearance: none; -webkit-appearance: none; padding-right: 26px; }
 .erw-select:focus { border-color: var(--dsw-alias-brand-primary); }
 .erw-project-view { display: flex; flex-direction: column; gap: 8px; flex: 1; min-height: 0; overflow-y: auto; padding: 2px 0; }
 .erw-project-head { display: flex; align-items: center; gap: 8px; }
@@ -154,7 +307,8 @@ window.__ModuleLoader__.load({
 .erw-field label { font-size: 11px; color: var(--dsw-alias-label-secondary); }
 .erw-textarea { width: 100%; box-sizing: border-box; font-size: 12px; padding: 6px 8px; border: 1px solid var(--dsw-alias-border-l2); border-radius: 8px; background: transparent; color: var(--dsw-alias-label-primary); font-family: inherit; resize: vertical; min-height: 90px; outline: none; }
 .erw-textarea:focus { border-color: var(--dsw-alias-brand-primary); }
-.erw-chip[data-active="true"] { color: var(--dsw-alias-label-primary); border-color: var(--dsw-alias-brand-primary); background: var(--dsw-alias-bg-layer-1); }
+.erw-chip[data-active="true"] { color: #fff; border-color: #3b82f6; background: #3b82f6; font-weight: 500; }
+.erw-chip[data-active="true"]:hover { color: #fff; background: #2f6fe0; border-color: #2f6fe0; }
 .erw-week-items { display: flex; flex-direction: column; gap: 4px; }
 .erw-week-item { border: 1px solid var(--dsw-alias-border-l2); border-radius: 8px; padding: 6px 8px; display: flex; flex-direction: column; gap: 3px; }
 .erw-week-head { display: flex; align-items: baseline; gap: 8px; }
@@ -201,6 +355,10 @@ window.__ModuleLoader__.load({
       // 文献拆解模型：modelDraft 为 '' 表示跟随 DSH 当前默认模型。
       const [modelDraft, setModelDraft] = useState('');
       const [modelCatalog, setModelCatalog] = useState({ providers: [], current: null, error: '' });
+      // 工作台项目 → 实际工程目录（可多个）：dirsDraft 是设置页正在编辑的值。
+      const [projectDirs, setProjectDirs] = useState({ dirs: {}, rows: [], projects: [], candidates: [] });
+      const [dirsDraft, setDirsDraft] = useState({});
+      const [dirInput, setDirInput] = useState({});
       const [recordTab, setRecordTab] = useState('journal');
       const [journal, setJournal] = useState(() => ({
         date: isoDate(new Date()),
@@ -494,12 +652,77 @@ window.__ModuleLoader__.load({
         }
       }, []);
 
+      const loadProjectDirs = useCallback(async () => {
+        try {
+          const data = await api('/project-dirs');
+          const raw = data.dirs && typeof data.dirs === 'object' ? data.dirs : {};
+          const dirs = {};
+          for (const [name, value] of Object.entries(raw)) {
+            const list = (Array.isArray(value) ? value : [value]).map((item) => String(item ?? '').trim()).filter(Boolean);
+            if (list.length) dirs[name] = list;
+          }
+          setProjectDirs({
+            dirs,
+            rows: Array.isArray(data.rows) ? data.rows : [],
+            projects: Array.isArray(data.projects) ? data.projects : [],
+            candidates: Array.isArray(data.candidates) ? data.candidates : [],
+          });
+          setDirsDraft({ ...dirs });
+        } catch {
+          setProjectDirs({ dirs: {}, rows: [], projects: [], candidates: [] });
+        }
+      }, []);
+
+      /** 项目详情里绑定/解绑目录，改完立即写回配置。 */
+      const saveProjectDirs = useCallback(async (name, next) => {
+        const merged = { ...dirsDraft };
+        if (next.length) merged[name] = next;
+        else delete merged[name];
+        setSettingsBusy(true);
+        try {
+          const data = await api('/settings/save', {
+            method: 'POST',
+            headers: { 'content-type': 'application/json' },
+            body: JSON.stringify({ projectDirs: merged }),
+          });
+          if (!data.saved) throw new Error(data.error || '保存失败');
+          setDirsDraft(merged);
+          flash(next.length ? `已绑定 ${next.length} 个目录` : '已解除绑定');
+          await loadProjectDirs();
+        } catch (err) {
+          flash(friendlyError(err));
+        } finally {
+          setSettingsBusy(false);
+        }
+      }, [dirsDraft, loadProjectDirs, flash]);
+
+      const addProjectDir = useCallback((name, value) => {
+        const dir = String(value ?? '').trim();
+        if (!dir) return;
+        setDirsDraft((prev) => {
+          const list = prev[name] ?? [];
+          if (list.includes(dir)) return prev;
+          return { ...prev, [name]: [...list, dir] };
+        });
+      }, []);
+
+      const removeProjectDir = useCallback((name, index) => {
+        setDirsDraft((prev) => {
+          const list = (prev[name] ?? []).filter((_, position) => position !== index);
+          const next = { ...prev };
+          if (list.length) next[name] = list;
+          else delete next[name];
+          return next;
+        });
+      }, []);
+
       const openSettings = useCallback(() => {
         setSettingsDraft(activeRoot || rootPath);
         setSettingsMsg(null);
         setMode('settings');
         loadModelCatalog();
-      }, [activeRoot, rootPath, loadModelCatalog]);
+        loadProjectDirs();
+      }, [activeRoot, rootPath, loadModelCatalog, loadProjectDirs]);
 
       const saveJournal = useCallback(async () => {
         const form = journal;
@@ -577,6 +800,49 @@ window.__ModuleLoader__.load({
           setAiBusy(false);
         }
       }, [journal]);
+
+      /** 拉取已绑定工程目录的近期活动（可多个目录），让模型梳理成日志正文。 */
+      const pullProjectDigest = useCallback(async () => {
+        const project = journal.project;
+        if (!project) {
+          setAiMsg({ ok: false, text: '先在「项目」里选一个项目，再拉取它的进展' });
+          return;
+        }
+        const dirs = projectDirs.dirs?.[project] ?? [];
+        if (!dirs.length) {
+          setAiMsg({ ok: false, text: `「${project}」还没绑定工程目录，去标题栏齿轮里填一下` });
+          return;
+        }
+        setAiBusy(true);
+        setAiMsg(null);
+        try {
+          const data = await api('/project-digest', {
+            method: 'POST',
+            headers: { 'content-type': 'application/json' },
+            body: JSON.stringify({ project, dirs, days: 14 }),
+          });
+          if (!data.ok) throw new Error(data.error || '拉取失败');
+          if (data.empty) {
+            setAiMsg({ ok: false, text: `近 14 天这 ${dirs.length} 个目录都没有改动` });
+            return;
+          }
+          const digest = String(data.digest ?? '').trim();
+          if (!digest) {
+            setAiMsg({ ok: false, text: '模型没有返回内容' });
+            return;
+          }
+          setJournal((prev) => ({ ...prev, body: prev.body.trim() ? `${prev.body.trim()}\n\n${digest}` : digest }));
+          const stats = data.stats ?? {};
+          setAiMsg({
+            ok: true,
+            text: `已拉取 ${stats.dirs ?? dirs.length} 个目录：${stats.commits ?? 0} 条提交、${stats.files ?? 0} 个改动文件（近 14 天），正文已填入，可再点「AI 整理正文」细化`,
+          });
+        } catch (err) {
+          setAiMsg({ ok: false, text: friendlyError(err) });
+        } finally {
+          setAiBusy(false);
+        }
+      }, [journal.project, projectDirs.dirs]);
 
       /** 让模型根据本周日志写周报草稿。 */
       const aiComposeWeekly = useCallback(async () => {
@@ -726,11 +992,13 @@ window.__ModuleLoader__.load({
           const data = await api('/settings/save', {
             method: 'POST',
             headers: { 'content-type': 'application/json' },
-            body: JSON.stringify({ workspaceRoot: value, literatureModel: modelDraft }),
+            body: JSON.stringify({ workspaceRoot: value, literatureModel: modelDraft, projectDirs: dirsDraft }),
           });
           if (!data.saved) throw new Error(data.error || '保存失败');
           saveRoot(value);
           if (switched) setActiveRoot(value);
+          if (data.projectDirs && typeof data.projectDirs === 'object') setDirsDraft({ ...data.projectDirs });
+          loadProjectDirs();
           setSettingsMsg({
             ok: true,
             text: modelDraft
@@ -743,7 +1011,7 @@ window.__ModuleLoader__.load({
         } finally {
           setSettingsBusy(false);
         }
-      }, [settingsDraft, modelDraft, activeRoot, rootPath]);
+      }, [settingsDraft, modelDraft, dirsDraft, activeRoot, rootPath, loadProjectDirs]);
 
       const useOnce = useCallback(async () => {
         const value = settingsDraft.trim();
@@ -848,6 +1116,7 @@ window.__ModuleLoader__.load({
         h('style', null, PANEL_CSS),
         h('style', null, DASH_CSS),
         h('style', null, LIT_CSS),
+        h('style', null, UI_CSS),
         h(
           'div',
           { className: 'erw-head' },
@@ -856,7 +1125,7 @@ window.__ModuleLoader__.load({
           h('button', {
             type: 'button',
             className: 'erw-icon-btn',
-            onClick: () => { setMode('record'); setView('tree'); },
+            onClick: () => { setMode('record'); setView('tree'); loadProjectDirs(); },
             title: '写记录（日志 / 周报）',
             'aria-label': '写记录',
           }, h(IconPen, { size: 13 })),
@@ -996,6 +1265,13 @@ window.__ModuleLoader__.load({
                 modelDraft,
                 onModelChange: setModelDraft,
                 catalog: modelCatalog,
+                dirRows: projectDirs.rows,
+                dirsDraft,
+                dirInput,
+                candidates: projectDirs.candidates,
+                onDirInput: (name, value) => setDirInput((prev) => ({ ...prev, [name]: value })),
+                onAddDir: addProjectDir,
+                onRemoveDir: removeProjectDir,
                 onSave: saveToConfig,
                 onUseOnce: useOnce,
                 onCancel: () => setMode('analysis'),
@@ -1017,6 +1293,11 @@ window.__ModuleLoader__.load({
                 project,
                 onBack: () => setMode('analysis'),
                 onOpenItem: openProjectItem,
+                dirs: projectDirs.dirs?.[project?.name] ?? [],
+                statusMap: Object.fromEntries((projectDirs.rows ?? []).find((row) => row.name === project?.name)?.dirs?.map((item) => [item.dir, item]) ?? []),
+                candidates: projectDirs.candidates ?? [],
+                dirBusy: settingsBusy,
+                onSaveDirs: (name, next) => saveProjectDirs(name, next),
               })
             : mode === 'record'
             ? h(RecordView, {
@@ -1033,6 +1314,9 @@ window.__ModuleLoader__.load({
                 aiMessage: aiMsg,
                 onAiJournal: aiComposeJournal,
                 onAiWeekly: aiComposeWeekly,
+                projectDir: (projectDirs.dirs?.[journal.project] ?? []).join('  ·  '),
+                projectDirCount: (projectDirs.dirs?.[journal.project] ?? []).length,
+                onPullDigest: pullProjectDigest,
                 weekOffset,
                 setWeekOffset,
                 weekItems,
@@ -1170,29 +1454,35 @@ window.__ModuleLoader__.load({
     }
 
     const DASH_CSS = `
+.erw-chips { display: flex; flex-wrap: wrap; gap: 4px; }
+.erw-chip { font-size: 11px; line-height: 18px; padding: 2px 10px; border: 1px solid transparent; border-radius: 999px; background: rgba(127,127,127,.10); color: var(--dsw-alias-label-secondary); cursor: pointer; font-family: inherit; white-space: nowrap; transition: background .12s ease, color .12s ease, border-color .12s ease; }
+.erw-chip:hover { color: var(--dsw-alias-label-primary); background: rgba(127,127,127,.18); }
+.erw-chip[data-active="true"] { color: #fff; border-color: #3b82f6; background: #3b82f6; font-weight: 500; }
+.erw-chip[data-active="true"]:hover { color: #fff; background: #2f6fe0; border-color: #2f6fe0; }
+.erw-chip-active, .erw-chip-active:hover { color: #2563eb; background: rgba(59,130,246,.12); border-color: rgba(59,130,246,.35); }
 .erw-dash { display: flex; flex-direction: column; gap: 8px; flex: 1; min-height: 0; }
 .erw-dash-scroll { flex: 1; min-height: 0; overflow-y: auto; padding: 2px 0 6px; }
 .erw-dash-col { display: flex; flex-direction: column; gap: 8px; }
 .erw-ctl { display: flex; flex-direction: column; gap: 6px; padding: 7px 8px; border: 1px solid var(--dsw-alias-border-l2); border-radius: 9px; background: var(--dsw-alias-bg-layer-1); }
-.erw-ctl-row { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
-.erw-ctl-label { flex: 0 0 auto; font-size: 10.5px; color: var(--dsw-alias-label-secondary); margin-right: 2px; }
+.erw-ctl-row { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; row-gap: 6px; }
+.erw-ctl-label { flex: 0 0 auto; font-size: 10.5px; letter-spacing: .02em; color: var(--dsw-alias-label-secondary); margin-right: 3px; }
 .erw-ctl-select { flex: 0 0 auto; width: auto; max-width: 46%; padding: 3px 6px; font-size: 11px; }
 .erw-ctl-search { flex: 1; min-width: 90px; padding: 3px 7px; font-size: 11px; }
-.erw-chip-active { color: var(--dsw-alias-label-primary); border-color: var(--dsw-alias-brand-primary); }
+.erw-chip-active, .erw-chip-active:hover { color: #2563eb; background: rgba(59,130,246,.12); border-color: rgba(59,130,246,.35); }
 .erw-seg { display: inline-flex; border: 1px solid var(--dsw-alias-border-l2); border-radius: 8px; overflow: hidden; }
 .erw-seg button { font: inherit; font-size: 11px; padding: 3px 9px; border: none; background: transparent; color: var(--dsw-alias-label-secondary); cursor: pointer; white-space: nowrap; }
 .erw-seg button + button { border-left: 1px solid var(--dsw-alias-border-l2); }
 .erw-seg button[data-active="true"] { background: var(--dsw-alias-brand-primary, #3b82f6); color: #fff; }
-.erw-kpis { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
-.erw-kpi { border: 1px solid var(--dsw-alias-border-l2); border-radius: 9px; background: var(--dsw-alias-bg-layer-1); padding: 6px 8px; display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.erw-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(104px, 1fr)); gap: 6px; align-items: stretch; }
+.erw-kpi { border: 1px solid var(--dsw-alias-border-l2); border-radius: 9px; background: var(--dsw-alias-bg-layer-1); padding: 7px 9px; display: flex; flex-direction: column; justify-content: space-between; gap: 2px; min-width: 0; }
 .erw-kpi-label { font-size: 10.5px; color: var(--dsw-alias-label-secondary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .erw-kpi-value { font-size: 17px; font-weight: 650; line-height: 1.25; font-variant-numeric: tabular-nums; }
 .erw-kpi-hint { font-size: 10px; color: var(--dsw-alias-label-secondary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.erw-panel-card { border: 1px solid var(--dsw-alias-border-l2); border-radius: 10px; background: var(--dsw-alias-bg-layer-1); padding: 8px 10px; display: flex; flex-direction: column; gap: 7px; }
+.erw-panel-card { border: 1px solid var(--dsw-alias-border-l2); border-radius: 10px; background: var(--dsw-alias-bg-layer-1); padding: 10px 12px; display: flex; flex-direction: column; gap: 8px; height: 100%; box-sizing: border-box; }
 .erw-card-head { display: flex; align-items: baseline; gap: 6px; }
 .erw-card-title { font-size: 12px; font-weight: 600; }
 .erw-card-sub { font-size: 10.5px; color: var(--dsw-alias-label-secondary); }
-.erw-donut-row { display: flex; align-items: center; gap: 10px; }
+.erw-donut-row { display: flex; align-items: center; gap: 10px; flex: 1; min-height: 0; }
 .erw-donut { flex: 0 0 auto; }
 .erw-donut-arc { cursor: pointer; }
 .erw-donut-num { font-size: 17px; font-weight: 650; fill: var(--dsw-alias-label-primary, currentColor); }
@@ -1204,30 +1494,31 @@ window.__ModuleLoader__.load({
 .erw-legend-row[data-dim="true"] { opacity: .55; }
 .erw-swatch { flex: 0 0 auto; width: 8px; height: 8px; border-radius: 2px; }
 .erw-legend-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.erw-legend-num { flex: 0 0 auto; font-variant-numeric: tabular-nums; color: var(--dsw-alias-label-secondary); }
-.erw-bars { display: flex; align-items: flex-end; gap: 2px; height: 76px; padding-top: 12px; }
+.erw-legend-num { flex: 0 0 auto; min-width: 74px; text-align: right; font-variant-numeric: tabular-nums; color: var(--dsw-alias-label-secondary); }
+.erw-bars { display: flex; align-items: flex-end; gap: 2px; height: 76px; padding-top: 12px; margin: auto 0; }
 .erw-bar-col { flex: 1; min-width: 0; height: 100%; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 2px; border: none; background: transparent; padding: 0; cursor: pointer; color: var(--dsw-alias-label-secondary); font: inherit; }
 .erw-bar-col:hover .erw-bar { opacity: .8; }
-.erw-bar { width: 100%; max-width: 14px; border-radius: 3px 3px 0 0; background: var(--dsw-alias-brand-primary, #3b82f6); min-height: 2px; }
+.erw-bar { width: 100%; max-width: 14px; border-radius: 3px 3px 0 0; background: #3b82f6; min-height: 2px; }
 .erw-bar[data-zero="true"] { background: var(--dsw-alias-bg-layer-2, rgba(127,127,127,.18)); }
-.erw-bar-col[data-active="true"] .erw-bar { background: var(--dsw-alias-state-warning-primary, #f59e0b); }
+.erw-bar-col[data-active="true"] .erw-bar { background: #f59e0b; }
 .erw-bar-num { font-size: 9px; line-height: 1; font-variant-numeric: tabular-nums; }
 .erw-bar-axis { display: flex; gap: 2px; margin-top: 2px; }
 .erw-bar-axis span { flex: 1; min-width: 0; font-size: 9px; color: var(--dsw-alias-label-secondary); text-align: center; white-space: nowrap; overflow: visible; }
-.erw-hbars { display: flex; flex-direction: column; gap: 3px; }
+.erw-hbars { display: flex; flex-direction: column; justify-content: space-between; gap: 3px; flex: 1; min-height: 0; }
 .erw-hbar { display: flex; flex-direction: column; gap: 3px; width: 100%; border: none; background: transparent; padding: 2px 0; cursor: pointer; text-align: left; font: inherit; color: var(--dsw-alias-label-primary); }
-.erw-hbar:hover .erw-hbar-name { color: var(--dsw-alias-brand-primary, #3b82f6); }
+.erw-hbar:hover .erw-hbar-name { color: #3b82f6; }
 .erw-hbar[data-active="true"] .erw-hbar-name { font-weight: 600; }
 .erw-hbar-top { display: flex; align-items: baseline; gap: 6px; font-size: 11px; }
 .erw-hbar-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .erw-hbar-num { flex: 0 0 auto; font-size: 10.5px; color: var(--dsw-alias-label-secondary); font-variant-numeric: tabular-nums; }
 .erw-hbar-track { display: flex; height: 7px; border-radius: 4px; background: var(--dsw-alias-bg-layer-2, rgba(127,127,127,.16)); overflow: hidden; }
 .erw-hbar-seg { height: 100%; min-width: 1px; }
-.erw-pills { display: flex; flex-wrap: wrap; gap: 4px; }
-.erw-pill { font-size: 10px; padding: 1px 6px; border-radius: 999px; border: 1px solid var(--dsw-alias-border-l2); color: var(--dsw-alias-label-secondary); white-space: nowrap; }
-.erw-pill-project { max-width: 150px; overflow: hidden; text-overflow: ellipsis; }
+.erw-pills { display: flex; flex-wrap: wrap; align-content: flex-start; gap: 4px; }
+.erw-pill { display: inline-flex; align-items: baseline; gap: 4px; font-size: 10px; padding: 2px 7px; border-radius: 999px; border: 1px solid var(--dsw-alias-border-l2); color: var(--dsw-alias-label-secondary); white-space: nowrap; }
+.erw-pill b { font-weight: 600; color: var(--dsw-alias-label-primary); font-variant-numeric: tabular-nums; }
+.erw-pill-project { display: inline-block; max-width: 150px; overflow: hidden; text-overflow: ellipsis; vertical-align: middle; }
 .erw-tag { font-size: 10px; padding: 1px 6px; border-radius: 4px; background: var(--dsw-alias-bg-layer-2, rgba(127,127,127,.14)); color: var(--dsw-alias-label-secondary); white-space: nowrap; max-width: 120px; overflow: hidden; text-overflow: ellipsis; }
-.erw-heat-wrap { display: flex; align-items: flex-end; justify-content: space-between; gap: 8px; }
+.erw-heat-wrap { display: flex; align-items: flex-end; justify-content: space-between; gap: 8px; flex: 1; min-height: 0; }
 .erw-heat { display: grid; grid-template-rows: repeat(7, 10px); grid-auto-flow: column; grid-auto-columns: 10px; gap: 2px; }
 .erw-heat-cell { width: 10px; height: 10px; border-radius: 2px; background: var(--dsw-alias-bg-layer-2, rgba(127,127,127,.16)); }
 .erw-heat-cell[data-level="1"] { background: rgba(59,130,246,.38); }
@@ -1405,7 +1696,7 @@ window.__ModuleLoader__.load({
           h(
             'div',
             { className: 'erw-hbar-track' },
-            (row.segments ?? [{ color: 'var(--dsw-alias-brand-primary, #3b82f6)', count: row.count }]).map((segment, index) => h('span', {
+            (row.segments ?? [{ color: '#3b82f6', count: row.count }]).map((segment, index) => h('span', {
               key: `${row.key}-${index}`,
               className: 'erw-hbar-seg',
               style: { width: `${max ? (segment.count / max) * 100 : 0}%`, background: segment.color },
@@ -1530,8 +1821,8 @@ window.__ModuleLoader__.load({
     ];
 
     /**
-     * 分析仪表盘：筛选控件（时间 / 类型 / 项目 / 标签 / 月份 / 关键词）驱动
-     * KPI、类型环图、月度趋势、项目规模、标签排行、状态与热力图，以及可读的条目列表。
+     * 分析工作台：左侧分区导航（总览 / 条目 / 项目 / 类型 / 时间 / 标签 / 质量），
+     * 右侧内容区。宽屏用多栏网格，窄屏回退单列。筛选条件对全部分区生效。
      */
     function DashboardView(props) {
       const { analysis, loading, error, rootState, onOpenProject, onOpenSettings, onReload, onOpenEntry } = props;
@@ -1577,7 +1868,7 @@ window.__ModuleLoader__.load({
           .toLowerCase()
           .includes(needle);
 
-      // 各图表只排除「自己那一个」筛选，这样被选中的那一项仍能切换回其它值。
+      // 各图表只排除「自己那一个」筛选，这样被选中的项仍能切换回其它值。
       const kindBase = entries.filter((entry) => inRange(entry) && inMonth(entry) && hasTag(entry) && hits(entry) && inProject(entry));
       const projectBase = entries.filter((entry) => inRange(entry) && inMonth(entry) && hasTag(entry) && hits(entry) && inKind(entry));
       const tagBase = entries.filter((entry) => inRange(entry) && inMonth(entry) && hits(entry) && inKind(entry) && inProject(entry));
@@ -1592,10 +1883,9 @@ window.__ModuleLoader__.load({
         .filter((key) => entries.some((entry) => entry.kind === key))
         .map((key) => ({ key, label: kindLabel(key) }));
       const statusRows = [...countBy(filtered, (entry) => entry.status || '未标状态').entries()].sort((a, b) => b[1] - a[1]);
-      const tagRows = [...countBy(tagBase.flatMap((entry) => entry.tags ?? []), (value) => value).entries()]
-        .sort((a, b) => b[1] - a[1])
-        .slice(0, 10)
-        .map(([key, count]) => ({ key, label: key, count, onPick: () => setTag(tag === key ? '' : key) }));
+      const tagRanking = [...countBy(tagBase.flatMap((entry) => entry.tags ?? []), (value) => value).entries()]
+        .sort((a, b) => b[1] - a[1]);
+      const tagRows = tagRanking.slice(0, 10).map(([key, count]) => ({ key, label: key, count, onPick: () => setTag(tag === key ? '' : key) }));
       const tagTotal = countBy(filtered.flatMap((entry) => entry.tags ?? []), (value) => value).size;
 
       const monthCounts = countBy(monthBase.map((entry) => monthKey(entry.updated)).filter(Boolean), (key) => key);
@@ -1614,6 +1904,21 @@ window.__ModuleLoader__.load({
         const key = isoDate(date);
         const future = date > now;
         heatDays.push({ key, count: future ? 0 : dayCounts.get(key) ?? 0, future });
+      }
+
+      // 近 12 周的周分布：按周一对齐。
+      const weekCounts = new Map();
+      for (const entry of filtered) {
+        const date = toDate(entry.updated);
+        if (!date) continue;
+        const monday = addDays(date, -((date.getDay() || 7) - 1));
+        const key = isoDate(monday);
+        weekCounts.set(key, (weekCounts.get(key) ?? 0) + 1);
+      }
+      const weeks = [];
+      for (let offset = -11; offset <= 0; offset += 1) {
+        const key = isoDate(startOfWeek(offset));
+        weeks.push({ key, count: weekCounts.get(key) ?? 0 });
       }
 
       const projectRows = projects
@@ -1644,6 +1949,9 @@ window.__ModuleLoader__.load({
         return Boolean(date) && date >= addDays(now, -30);
       }).length;
       const projectNames = new Set(filtered.flatMap((entry) => entry.projects));
+      const withExcerpt = filtered.filter((entry) => entry.excerpt).length;
+      const withTags = filtered.filter((entry) => (entry.tags ?? []).length).length;
+      const pinned = filtered.filter((entry) => entry.pinned).length;
 
       const sorted = filtered.slice().sort(
         sort === 'title'
@@ -1653,6 +1961,32 @@ window.__ModuleLoader__.load({
             : byUpdatedDesc,
       );
       const visible = sorted.slice(0, limit);
+
+      // 类型 × 项目矩阵：看每个项目在各类知识上的分布。
+      const matrixKinds = allKindRows;
+      const matrixRows = projectRows.map((row) => {
+        const bucket = projectBase.filter((entry) => entry.projects.includes(row.project.name));
+        return {
+          key: row.key,
+          label: row.label,
+          total: bucket.length,
+          cells: matrixKinds.map((item) => bucket.filter((entry) => entry.kind === item.key).length),
+        };
+      });
+      const matrixNone = {
+        key: '__none__',
+        label: '未归属项目',
+        total: projectBase.filter((entry) => entry.projects.length === 0).length,
+        cells: matrixKinds.map((item) => projectBase.filter((entry) => entry.projects.length === 0 && entry.kind === item.key).length),
+      };
+
+      // 数据质量：直观看出哪些条目还缺东西。
+      const gaps = [
+        { key: 'no-project', label: '未归属项目', count: entries.filter((entry) => entry.projects.length === 0).length, samples: entries.filter((entry) => entry.projects.length === 0) },
+        { key: 'no-tag', label: '没有标签', count: entries.filter((entry) => !(entry.tags ?? []).length).length, samples: entries.filter((entry) => !(entry.tags ?? []).length) },
+        { key: 'no-excerpt', label: '没有摘要', count: entries.filter((entry) => !entry.excerpt).length, samples: entries.filter((entry) => !entry.excerpt) },
+        { key: 'no-status', label: '没标状态', count: entries.filter((entry) => !entry.status).length, samples: entries.filter((entry) => !entry.status) },
+      ].filter((item) => item.count > 0);
 
       const activeFilters = [];
       if (range !== 'all') activeFilters.push(['时间', RANGE_OPTIONS.find(([value]) => value === range)[1], () => setRange('all')]);
@@ -1672,6 +2006,16 @@ window.__ModuleLoader__.load({
       const toggleKind = (key) => setKind(kind === key ? 'all' : key);
       const toggleMonth = (key) => setMonth(month === key ? '' : key);
 
+      const sectionItems = [
+        ['overview', '总览'],
+        ['entries', '条目'],
+        ['projects', '项目'],
+        ['kinds', '类型'],
+        ['time', '时间'],
+        ['tags', '标签'],
+        ['quality', '质量'],
+      ];
+
       const overview = h(
         'div',
         { className: 'erw-dash-col' },
@@ -1683,85 +2027,107 @@ window.__ModuleLoader__.load({
           h(KpiCard, { label: '已挂项目', value: percent(assigned, filtered.length), hint: `${assigned} 条有关联` }),
           h(KpiCard, { label: '近 30 天更新', value: recent30, hint: `其中新增 ${created30}` }),
           h(KpiCard, { label: '未归属', value: filtered.length - assigned, hint: '无项目关联' }),
-          h(KpiCard, { label: '标签', value: tagTotal, hint: `置顶 ${filtered.filter((entry) => entry.pinned).length} 条` }),
+          h(KpiCard, { label: '标签', value: tagTotal, hint: `置顶 ${pinned} 条` }),
         ),
         h(
           'div',
-          { className: 'erw-panel-card' },
+          { className: 'erw-grid2' },
           h(
             'div',
-            { className: 'erw-card-head' },
-            h('span', { className: 'erw-card-title' }, '条目类型分布'),
-            h('span', { className: 'erw-card-sub' }, '点扇区或图例筛选'),
+            { className: 'erw-panel-card' },
+            h(
+              'div',
+              { className: 'erw-card-head' },
+              h('span', { className: 'erw-card-title' }, '条目类型分布'),
+              h('span', { className: 'erw-card-sub' }, '点扇区或图例筛选'),
+            ),
+            kindRows.length
+              ? h(
+                  'div',
+                  { className: 'erw-donut-row' },
+                  h(KindDonut, { rows: kindRows, total: kindBase.length, active: kind, onPick: toggleKind }),
+                  h(KindLegend, { rows: kindRows, total: kindBase.length, active: kind, onPick: toggleKind }),
+                )
+              : h('div', { className: 'erw-empty' }, '当前筛选下没有条目'),
           ),
-          kindRows.length
-            ? h(
-                'div',
-                { className: 'erw-donut-row' },
-                h(KindDonut, { rows: kindRows, total: kindBase.length, active: kind, onPick: toggleKind }),
-                h(KindLegend, { rows: kindRows, total: kindBase.length, active: kind, onPick: toggleKind }),
-              )
-            : h('div', { className: 'erw-empty' }, '当前筛选下没有条目'),
+          h(
+            'div',
+            { className: 'erw-panel-card' },
+            h(
+              'div',
+              { className: 'erw-card-head' },
+              h('span', { className: 'erw-card-title' }, '更新趋势'),
+              h('span', { className: 'erw-card-sub' }, month ? `已锁定 ${month}` : '按月统计，点柱锁定月份'),
+            ),
+            timeline.length
+              ? h(MonthBars, { data: timeline, active: month, onPick: toggleMonth })
+              : h('div', { className: 'erw-empty' }, '暂无时间数据'),
+          ),
         ),
         h(
           'div',
-          { className: 'erw-panel-card' },
+          { className: 'erw-grid2' },
           h(
             'div',
-            { className: 'erw-card-head' },
-            h('span', { className: 'erw-card-title' }, '更新趋势'),
-            h('span', { className: 'erw-card-sub' }, month ? `已锁定 ${month}（再点取消）` : '按月统计，点柱锁定月份'),
+            { className: 'erw-panel-card' },
+            h(
+              'div',
+              { className: 'erw-card-head' },
+              h('span', { className: 'erw-card-title' }, '项目规模'),
+              h('span', { className: 'erw-card-sub' }, '当前筛选下的条目数'),
+            ),
+            projectRows.length
+              ? h(HBars, {
+                  rows: unassignedCount
+                    ? [...projectRows, { key: '__none__', label: '未归属任何项目', count: unassignedCount, onPick: () => setProject(project === '__none__' ? 'all' : '__none__') }]
+                    : projectRows,
+                  max: projectMax,
+                  active: project,
+                  unit: ' 条',
+                })
+              : h('div', { className: 'erw-empty' }, '暂无项目'),
           ),
-          timeline.length
-            ? h(MonthBars, { data: timeline, active: month, onPick: toggleMonth })
-            : h('div', { className: 'erw-empty' }, '暂无时间数据'),
+          h(
+            'div',
+            { className: 'erw-panel-card' },
+            h(
+              'div',
+              { className: 'erw-card-head' },
+              h('span', { className: 'erw-card-title' }, '标签排行'),
+              h('span', { className: 'erw-card-sub' }, tag ? `已选「${tag}」` : '前 10 个'),
+            ),
+            tagRows.length
+              ? h(HBars, { rows: tagRows, max: tagRows[0].count, active: tag, unit: ' 次' })
+              : h('div', { className: 'erw-empty' }, '当前筛选下没有标签'),
+          ),
         ),
         h(
           'div',
-          { className: 'erw-panel-card' },
+          { className: 'erw-grid2' },
           h(
             'div',
-            { className: 'erw-card-head' },
-            h('span', { className: 'erw-card-title' }, '项目规模'),
-            h('span', { className: 'erw-card-sub' }, '当前筛选下的条目数，点开项目'),
+            { className: 'erw-panel-card' },
+            h(
+              'div',
+              { className: 'erw-card-head' },
+              h('span', { className: 'erw-card-title' }, '状态分布'),
+              h('span', { className: 'erw-card-sub' }, `${statusRows.length} 种状态`),
+            ),
+            statusRows.length
+              ? h('div', { className: 'erw-pills' }, statusRows.map(([status, count]) => h('span', { key: status, className: 'erw-pill' }, h('span', null, status), h('b', null, String(count)))))
+              : h('div', { className: 'erw-empty' }, '暂无状态'),
           ),
-          projectRows.length
-            ? h(HBars, {
-                rows: unassignedCount
-                  ? [...projectRows, { key: '__none__', label: '未归属任何项目', count: unassignedCount, onPick: () => setProject(project === '__none__' ? 'all' : '__none__') }]
-                  : projectRows,
-                max: projectMax,
-                active: project,
-                unit: ' 条',
-              })
-            : h('div', { className: 'erw-empty' }, '暂无项目'),
-        ),
-        h(
-          'div',
-          { className: 'erw-panel-card' },
           h(
             'div',
-            { className: 'erw-card-head' },
-            h('span', { className: 'erw-card-title' }, '标签排行'),
-            h('span', { className: 'erw-card-sub' }, tag ? `已选「${tag}」（再点取消）` : '前 10 个，点条筛选'),
+            { className: 'erw-panel-card' },
+            h(
+              'div',
+              { className: 'erw-card-head' },
+              h('span', { className: 'erw-card-title' }, '近期活跃'),
+              h('span', { className: 'erw-card-sub' }, '近 12 周按天'),
+            ),
+            h(Heatmap, { days: heatDays }),
           ),
-          tagRows.length
-            ? h(HBars, { rows: tagRows, max: tagRows[0].count, active: tag, unit: ' 次' })
-            : h('div', { className: 'erw-empty' }, '当前筛选下没有标签'),
-        ),
-        h(
-          'div',
-          { className: 'erw-panel-card' },
-          h(
-            'div',
-            { className: 'erw-card-head' },
-            h('span', { className: 'erw-card-title' }, '状态与近期活跃'),
-            h('span', { className: 'erw-card-sub' }, '近 12 周按天'),
-          ),
-          statusRows.length
-            ? h('div', { className: 'erw-pills' }, statusRows.map(([status, count]) => h('span', { key: status, className: 'erw-pill' }, `${status} ${count}`)))
-            : null,
-          h(Heatmap, { days: heatDays }),
         ),
       );
 
@@ -1797,100 +2163,308 @@ window.__ModuleLoader__.load({
           : h('div', { className: 'erw-empty' }, '暂无项目'),
       );
 
+      const kindsView = h(
+        'div',
+        { className: 'erw-dash-col' },
+        h(
+          'div',
+          { className: 'erw-panel-card' },
+          h(
+            'div',
+            { className: 'erw-card-head' },
+            h('span', { className: 'erw-card-title' }, '类型 × 项目'),
+            h('span', { className: 'erw-card-sub' }, '行是项目，列是条目类型，格子里是该组合的条数'),
+          ),
+          matrixKinds.length
+            ? h(
+                'table',
+                { className: 'erw-matrix' },
+                h(
+                  'thead',
+                  null,
+                  h(
+                    'tr',
+                    null,
+                    h('th', null, '项目'),
+                    matrixKinds.map((item) => h('th', { key: item.key }, item.label)),
+                    h('th', null, '合计'),
+                  ),
+                ),
+                h(
+                  'tbody',
+                  null,
+                  [...matrixRows, matrixNone].map((row) => h(
+                    'tr',
+                    { key: row.key },
+                    h('td', { title: row.label }, row.label),
+                    row.cells.map((count, index) => h('td', {
+                      key: index,
+                      'data-zero': String(count === 0),
+                      style: count ? { background: `color-mix(in srgb, ${kindColor(matrixKinds[index].key)} ${Math.min(70, 12 + count * 6)}%, transparent)` } : undefined,
+                    }, count || '')),
+                    h('td', null, row.total),
+                  )),
+                ),
+              )
+            : h('div', { className: 'erw-empty' }, '暂无数据'),
+        ),
+        h(
+          'div',
+          { className: 'erw-panel-card' },
+          h('div', { className: 'erw-card-head' }, h('span', { className: 'erw-card-title' }, '每种类型的最近更新')),
+          kindRows.length
+            ? h('div', { className: 'erw-dash-col' }, kindRows.map((row) => {
+                const latest = kindBase.filter((entry) => entry.kind === row.key).slice().sort(byUpdatedDesc)[0];
+                return h(
+                  'button',
+                  {
+                    key: row.key,
+                    type: 'button',
+                    className: 'erw-hbar',
+                    onClick: () => toggleKind(row.key),
+                    'data-active': String(kind === row.key),
+                  },
+                  h(
+                    'div',
+                    { className: 'erw-hbar-top' },
+                    h('span', { className: 'erw-swatch', style: { background: row.color } }),
+                    h('span', { className: 'erw-hbar-name' }, row.label),
+                    h('span', { className: 'erw-hbar-num' }, `${row.count} 条 · ${latest ? formatTime(latest.updated) : '—'}`),
+                  ),
+                  h('span', { className: 'erw-work-note', style: { textIndent: 14, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' } },
+                    latest ? splitTitle(latest.title || latest.name, latest.kind).main : ''),
+                );
+              }))
+            : h('div', { className: 'erw-empty' }, '暂无数据'),
+        ),
+      );
+
+      const timeView = h(
+        'div',
+        { className: 'erw-dash-col' },
+        h(
+          'div',
+          { className: 'erw-panel-card' },
+          h(
+            'div',
+            { className: 'erw-card-head' },
+            h('span', { className: 'erw-card-title' }, '按月更新'),
+            h('span', { className: 'erw-card-sub' }, month ? `已锁定 ${month}（再点取消）` : '点柱锁定月份'),
+          ),
+          timeline.length
+            ? h(MonthBars, { data: timeline, active: month, onPick: toggleMonth })
+            : h('div', { className: 'erw-empty' }, '暂无时间数据'),
+        ),
+        h(
+          'div',
+          { className: 'erw-grid2' },
+          h(
+            'div',
+            { className: 'erw-panel-card' },
+            h('div', { className: 'erw-card-head' }, h('span', { className: 'erw-card-title' }, '近 12 周')),
+            h(MonthBars, { data: weeks.map((item) => ({ key: item.key, count: item.count })), active: '', onPick: () => {} }),
+          ),
+          h(
+            'div',
+            { className: 'erw-panel-card' },
+            h('div', { className: 'erw-card-head' }, h('span', { className: 'erw-card-title' }, '按天活跃')),
+            h(Heatmap, { days: heatDays }),
+          ),
+        ),
+      );
+
+      const tagsView = h(
+        'div',
+        { className: 'erw-dash-col' },
+        h(
+          'div',
+          { className: 'erw-panel-card' },
+          h(
+            'div',
+            { className: 'erw-card-head' },
+            h('span', { className: 'erw-card-title' }, `标签排行（${tagRanking.length} 个）`),
+            h('span', { className: 'erw-card-sub' }, tag ? `已选「${tag}」，再点取消` : '点条筛选'),
+          ),
+          tagRanking.length
+            ? h(HBars, {
+                rows: tagRanking.slice(0, 24).map(([key, count]) => ({ key, label: key, count, onPick: () => setTag(tag === key ? '' : key) })),
+                max: tagRanking[0][1],
+                active: tag,
+                unit: ' 次',
+              })
+            : h('div', { className: 'erw-empty' }, '当前筛选下没有标签'),
+        ),
+        tag
+          ? h(
+              'div',
+              { className: 'erw-dash-col' },
+              h('div', { className: 'erw-card-sub' }, `带「${tag}」的条目（${filtered.length}）`),
+              filtered.length
+                ? filtered.slice(0, 30).map((entry) => h(EntryRow, { key: entry.path, entry, onOpen: onOpenEntry, showProject: true }))
+                : h('div', { className: 'erw-empty' }, '没有条目'),
+            )
+          : null,
+      );
+
+      const qualityView = h(
+        'div',
+        { className: 'erw-dash-col' },
+        h(
+          'div',
+          { className: 'erw-kpis' },
+          h(KpiCard, { label: '有摘要', value: percent(withExcerpt, filtered.length), hint: `${withExcerpt} 条` }),
+          h(KpiCard, { label: '有标签', value: percent(withTags, filtered.length), hint: `${withTags} 条` }),
+          h(KpiCard, { label: '置顶', value: pinned, hint: '优先阅读' }),
+        ),
+        gaps.length
+          ? gaps.map((gap) => h(
+              'div',
+              { key: gap.key, className: 'erw-panel-card' },
+              h(
+                'div',
+                { className: 'erw-card-head' },
+                h('span', { className: 'erw-card-title' }, gap.label),
+                h('span', { className: 'erw-card-sub' }, `${gap.count} 条`),
+              ),
+              h('div', { className: 'erw-pills' }, gap.samples.slice(0, 8).map((entry) => h(
+                'button',
+                {
+                  key: entry.path,
+                  type: 'button',
+                  className: 'erw-pill',
+                  title: entry.path,
+                  style: { maxWidth: 220, overflow: 'hidden', textOverflow: 'ellipsis' },
+                  onClick: () => onOpenEntry(entry),
+                },
+                splitTitle(entry.title || entry.name, entry.kind).main,
+              ))),
+              gap.count > gap.samples.slice(0, 8).length
+                ? h('div', { className: 'erw-card-sub' }, `……另有 ${gap.count - gap.samples.slice(0, 8).length} 条`)
+                : null,
+            ))
+          : h('div', { className: 'erw-panel-card' }, h('div', { className: 'erw-empty' }, '所有条目都有项目、标签、摘要与状态')),
+      );
+
+      const content = section === 'overview'
+        ? overview
+        : section === 'entries'
+          ? entriesView
+          : section === 'projects'
+            ? projectsView
+            : section === 'kinds'
+              ? kindsView
+              : section === 'time'
+                ? timeView
+                : section === 'tags'
+                  ? tagsView
+                  : qualityView;
+
       return h(
         'div',
         { className: 'erw-dash' },
-        healthy
-          ? null
-          : h(
-              'div',
-              { className: 'erw-error' },
-              `当前工作台根不是内容目录：${rootState?.configured || '（未配置）'}。请点右上角齿轮把它设到含 Projects/Knowledge 的目录。`,
-              h(
+        h(
+          'div',
+          { className: 'erw-dash-rail' },
+          sectionItems.map(([value, label]) => h(
+            'button',
+            {
+              key: value,
+              type: 'button',
+              role: 'tab',
+              'aria-selected': String(section === value),
+              className: 'erw-rail-item',
+              'data-active': String(section === value),
+              onClick: () => setSection(value),
+            },
+            label,
+          )),
+        ),
+        h(
+          'div',
+          { className: 'erw-dash-main' },
+          healthy
+            ? null
+            : h(
                 'div',
-                { className: 'erw-row-actions', style: { marginTop: 6 } },
-                h('button', { type: 'button', className: 'erw-chip', onClick: onOpenSettings, disabled: !onOpenSettings }, '打开设置'),
-                h('button', { type: 'button', className: 'erw-chip', onClick: onReload, disabled: !onReload }, '重新分析'),
+                { className: 'erw-error' },
+                `当前工作台根不是内容目录：${rootState?.configured || '（未配置）'}。请点右上角齿轮把它设到含 Projects/Knowledge 的目录。`,
+                h(
+                  'div',
+                  { className: 'erw-row-actions', style: { marginTop: 6 } },
+                  h('button', { type: 'button', className: 'erw-chip', onClick: onOpenSettings, disabled: !onOpenSettings }, '打开设置'),
+                  h('button', { type: 'button', className: 'erw-chip', onClick: onReload, disabled: !onReload }, '重新分析'),
+                ),
               ),
-            ),
-        h(
-          'div',
-          { className: 'erw-ctl' },
           h(
             'div',
-            { className: 'erw-ctl-row' },
-            h('span', { className: 'erw-ctl-label' }, '时间'),
-            RANGE_OPTIONS.map(([value, label]) => h(
-              'button',
-              { key: value, type: 'button', className: 'erw-chip', 'data-active': String(range === value), onClick: () => setRange(value) },
-              label,
-            )),
-          ),
-          h(
-            'div',
-            { className: 'erw-ctl-row' },
-            h('span', { className: 'erw-ctl-label' }, '类型'),
-            h('button', { type: 'button', className: 'erw-chip', 'data-active': String(kind === 'all'), onClick: () => setKind('all') }, '全部'),
-            allKindRows.map((row) => h(
-              'button',
-              { key: row.key, type: 'button', className: 'erw-chip', 'data-active': String(kind === row.key), onClick: () => toggleKind(row.key) },
-              row.label,
-            )),
-          ),
-          h(
-            'div',
-            { className: 'erw-ctl-row' },
+            { className: 'erw-ctl' },
             h(
-              'select',
-              { className: 'erw-select erw-ctl-select', value: project, 'aria-label': '按项目筛选', onChange: (event) => setProject(event.target.value) },
-              h('option', { value: 'all' }, `全部项目（${projects.length}）`),
-              h('option', { value: '__none__' }, '未归属任何项目'),
-              projects.map((item) => h('option', { key: item.name, value: item.name }, item.name)),
+              'div',
+              { className: 'erw-ctl-row' },
+              h('span', { className: 'erw-ctl-label' }, '时间'),
+              RANGE_OPTIONS.map(([value, label]) => h(
+                'button',
+                { key: value, type: 'button', className: 'erw-chip', 'data-active': String(range === value), onClick: () => setRange(value) },
+                label,
+              )),
             ),
-            h('input', {
-              className: 'erw-search erw-ctl-search',
-              type: 'search',
-              value: query,
-              placeholder: '搜标题 / 摘要 / 标签…',
-              'aria-label': '搜索条目',
-              onChange: (event) => setQuery(event.target.value),
-            }),
+            h(
+              'div',
+              { className: 'erw-ctl-row' },
+              h('span', { className: 'erw-ctl-label' }, '类型'),
+              h('button', { type: 'button', className: 'erw-chip', 'data-active': String(kind === 'all'), onClick: () => setKind('all') }, '全部'),
+              allKindRows.map((row) => h(
+                'button',
+                { key: row.key, type: 'button', className: 'erw-chip', 'data-active': String(kind === row.key), onClick: () => toggleKind(row.key) },
+                row.label,
+              )),
+            ),
+            h(
+              'div',
+              { className: 'erw-ctl-row' },
+              h(
+                'select',
+                { className: 'erw-select erw-ctl-select', value: project, 'aria-label': '按项目筛选', onChange: (event) => setProject(event.target.value) },
+                h('option', { value: 'all' }, `全部项目（${projects.length}）`),
+                h('option', { value: '__none__' }, '未归属任何项目'),
+                projects.map((item) => h('option', { key: item.name, value: item.name }, item.name)),
+              ),
+              h('input', {
+                className: 'erw-search erw-ctl-search',
+                type: 'search',
+                value: query,
+                placeholder: '搜标题 / 摘要 / 标签…',
+                'aria-label': '搜索条目',
+                onChange: (event) => setQuery(event.target.value),
+              }),
+            ),
+            activeFilters.length
+              ? h(
+                  'div',
+                  { className: 'erw-ctl-row' },
+                  activeFilters.map(([label, value, clear], index) => h(
+                    'button',
+                    { key: `${label}-${index}`, type: 'button', className: 'erw-chip erw-chip-active', title: '点击移除该筛选', onClick: clear },
+                    `${label}：${value} ×`,
+                  )),
+                  h('button', { type: 'button', className: 'erw-chip', onClick: resetAll }, '重置'),
+                )
+              : null,
           ),
-          activeFilters.length
-            ? h(
-                'div',
-                { className: 'erw-ctl-row' },
-                activeFilters.map(([label, value, clear], index) => h(
-                  'button',
-                  { key: `${label}-${index}`, type: 'button', className: 'erw-chip erw-chip-active', title: '点击移除该筛选', onClick: clear },
-                  `${label}：${value} ×`,
-                )),
-                h('button', { type: 'button', className: 'erw-chip', onClick: resetAll }, '重置'),
-              )
-            : null,
-        ),
-        h(
-          'div',
-          { className: 'erw-ctl-row' },
           h(
             'div',
-            { className: 'erw-seg', role: 'tablist' },
-            [['overview', '总览'], ['entries', '条目'], ['projects', '项目']].map(([value, label]) => h(
-              'button',
-              { key: value, type: 'button', role: 'tab', 'aria-selected': String(section === value), 'data-active': String(section === value), onClick: () => setSection(value) },
-              label,
-            )),
+            { className: 'erw-ctl-row' },
+            h('span', { className: 'erw-card-sub' }, `筛出 ${filtered.length} / ${entries.length} 条`),
+            h('span', { style: { flex: 1 } }),
+            onReload ? h('button', { type: 'button', className: 'erw-chip', onClick: onReload }, '重新分析') : null,
           ),
-          h('span', { style: { flex: 1 } }),
-          h('span', { className: 'erw-card-sub' }, `筛出 ${filtered.length} / ${entries.length} 条`),
+          h('div', { className: 'erw-dash-scroll' }, content),
         ),
-        h('div', { className: 'erw-dash-scroll' }, section === 'overview' ? overview : section === 'entries' ? entriesView : projectsView),
       );
     }
-
     /** 项目详情：项目概况 + 类型分布 + 可读条目卡片（标题去前缀、摘要、标签、状态）。 */
     function ProjectView(props) {
-      const { project, onBack, onOpenItem } = props;
+      const { project, onBack, onOpenItem, dirs, statusMap, candidates, dirBusy, onSaveDirs } = props;
       const [kind, setKind] = useState('all');
       const [query, setQuery] = useState('');
       const [sort, setSort] = useState('updated');
@@ -1928,6 +2502,18 @@ window.__ModuleLoader__.load({
           h('span', { className: 'erw-project-title', title: project.path }, project.name),
           h('span', { className: 'erw-project-date' }, `${total} 条目`),
         ),
+        h('div', { className: 'erw-dir-editor', style: { borderTop: 'none', paddingTop: 0 } },
+          h('div', { className: 'erw-card-head' },
+            h('span', { className: 'erw-card-title', style: { fontSize: 11.5 } }, '工程目录'),
+            h('span', { className: 'erw-card-sub' }, (dirs ?? []).length ? `${dirs.length} 个目录` : '')),
+          h(ProjectDirEditor, {
+            projectName: project.name,
+            dirs: dirs ?? [],
+            statusMap,
+            candidates,
+            busy: dirBusy,
+            onChange: (next) => onSaveDirs(project.name, next),
+          })),
         h(
           'div',
           { className: 'erw-project-stats' },
@@ -1990,6 +2576,18 @@ window.__ModuleLoader__.load({
     }
 
     /* ---------------------------------------------------------- 文献 AI 拆解 */
+
+    /** 笔记模板体检：`知识-` 条目应有「摘要 / 正文 / 关联」三节。 */
+    function templateIssues(entry) {
+      // 置顶的导航类条目（如「知识库全局说明」）本来就不是知识笔记，不套模板
+      if (!entry || entry.kind !== 'note' || entry.pinned) return [];
+      const heads = Array.isArray(entry.headings) ? entry.headings : [];
+      const issues = [];
+      if (!heads.includes('摘要')) issues.push('缺摘要节');
+      if (!heads.includes('正文')) issues.push('缺正文节');
+      if (!heads.includes('关联')) issues.push('缺关联节');
+      return issues;
+    }
 
     /** 按文件相对路径反查分析结果里的条目（文件树给的是 `Knowledge/...`，分析给的是去掉前缀的相对路径）。 */
     function findEntryByPath(analysis, path) {
@@ -2105,6 +2703,12 @@ window.__ModuleLoader__.load({
               items,
               project: (entry?.projects ?? [])[0] ?? '',
               source: entry?.title ?? file.node.name,
+              sourceMeta: {
+                authors: entry?.authors ?? '',
+                venue: entry?.venue ?? '',
+                year: entry?.year ?? '',
+                doi: entry?.doi ?? '',
+              },
             }),
           });
           const failed = (data.items ?? []).filter((item) => !item.ok);
@@ -2260,12 +2864,43 @@ window.__ModuleLoader__.load({
 .erw-lit-path { margin: 0; padding-left: 16px; font-size: 11.5px; line-height: 1.6; }
 .erw-lit-actions { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; position: sticky; bottom: 0; padding: 6px 0 2px; background: var(--dsw-alias-bg-layer-1); }
 .erw-lit-tabs { display: flex; gap: 4px; }
+.erw-dash { display: grid; grid-template-columns: 118px minmax(0, 1fr); gap: 10px; flex: 1; min-height: 0; }
+.erw-dash-rail { display: flex; flex-direction: column; gap: 2px; padding-right: 8px; border-right: 1px solid var(--dsw-alias-border-l2); }
+.erw-rail-item { text-align: left; font: inherit; font-size: 11.5px; padding: 5px 8px; border: none; border-left: 2px solid transparent; border-radius: 0 7px 7px 0; background: transparent; color: var(--dsw-alias-label-secondary); cursor: pointer; white-space: nowrap; }
+.erw-rail-item:hover { background: var(--dsw-alias-interactive-bg-hover, var(--dsw-alias-bg-layer-1)); color: var(--dsw-alias-label-primary); }
+.erw-rail-item[data-active="true"] { border-left-color: #3b82f6; background: var(--dsw-alias-bg-layer-1); color: var(--dsw-alias-label-primary); font-weight: 600; }
+.erw-dash-main { display: flex; flex-direction: column; gap: 8px; min-height: 0; min-width: 0; }
+.erw-grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 8px; align-items: stretch; }
+.erw-matrix { width: 100%; border-collapse: collapse; table-layout: fixed; font-size: 11px; }
+.erw-matrix th, .erw-matrix td { border-bottom: 1px solid var(--dsw-alias-border-l2); padding: 4px 6px; text-align: right; white-space: nowrap; }
+.erw-matrix th:first-child, .erw-matrix td:first-child { width: 232px; text-align: left; overflow: hidden; text-overflow: ellipsis; }
+.erw-matrix thead th { color: var(--dsw-alias-label-secondary); font-weight: 500; }
+.erw-matrix td[data-zero="true"] { color: var(--dsw-alias-label-secondary); opacity: .4; }
+@media (max-width: 860px) {
+  .erw-dash { grid-template-columns: 1fr; }
+  .erw-dash-rail { flex-direction: row; overflow-x: auto; padding: 0 0 6px; border-right: none; border-bottom: 1px solid var(--dsw-alias-border-l2); }
+}
+.erw-dir-row { display: flex; flex-direction: column; gap: 3px; padding: 5px 0; border-bottom: 1px solid var(--dsw-alias-border-l2); }
+.erw-dir-name { font-size: 11px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.erw-dir-status { font-size: 10px; color: var(--dsw-alias-label-secondary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.erw-dir-item { display: flex; align-items: center; gap: 6px; font-size: 10.5px; }
+.erw-dir-item-path { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--dsw-alias-label-primary); }
+.erw-dir-del { border: none; background: transparent; cursor: pointer; color: var(--dsw-alias-label-secondary); font-size: 13px; line-height: 1; padding: 0 2px; }
+.erw-dir-del:hover { color: var(--dsw-alias-state-error-primary); }
+.erw-dir-add { display: flex; gap: 4px; align-items: center; }
+.erw-dir-add input { flex: 1; min-width: 0; }
+.erw-gap-row { display: flex; flex-direction: column; gap: 4px; padding: 4px 0; border-bottom: 1px dashed var(--dsw-alias-border-l2); }
+.erw-gap-row:last-child { border-bottom: none; }
+.erw-gap-head { display: flex; align-items: baseline; gap: 8px; }
+.erw-gap-label { flex: 1; font-size: 11.5px; font-weight: 600; }
+.erw-gap-count { font-size: 10.5px; color: var(--dsw-alias-label-secondary); font-variant-numeric: tabular-nums; }
 `;
     /** 记录视图：写日志/知识要点，按周汇总日志生成周报，导入文件为条目。 */
     function RecordView(props) {
       const {
         onBack, tab, setTab, journal, setJournal, projects, busy, message, onSave,
         aiBusy, aiMessage, onAiJournal, onAiWeekly,
+        projectDir, projectDirCount, onPullDigest,
         weekOffset, setWeekOffset, weekItems, weekLoading, weekMsg, weekDraft, setWeekDraft,
         onLoadWeek, onBuildWeekly, onSaveWeekly,
         importPath, setImportPath, importBusy, importMessage, onImport,
@@ -2319,6 +2954,19 @@ window.__ModuleLoader__.load({
                   h('option', { value: '' }, '不挂项目'),
                   projects.map((project) => h('option', { key: project.name, value: project.name }, project.name)))),
               h('div', { className: 'erw-field' },
+                h('label', null, '工程目录（可选，用来拉取进展）'),
+                projectDir
+                  ? h('div', { className: 'erw-row-actions' },
+                      h('span', {
+                        className: 'erw-dir-status',
+                        title: projectDir,
+                        style: { flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' },
+                      }, projectDirCount > 1 ? `${projectDirCount} 个目录：${projectDir}` : projectDir),
+                      h('button', { type: 'button', className: 'erw-chip', onClick: onPullDigest, disabled: aiBusy }, aiBusy ? '梳理中…' : '拉取项目进展'))
+                  : h('span', { className: 'erw-dir-status' }, journal.project
+                      ? '该项目还没绑定工程目录：标题栏齿轮 → 项目目录'
+                      : '先选一个项目')),
+              h('div', { className: 'erw-field' },
                 h('label', null, '标题'),
                 h('input', { className: 'erw-search', value: journal.title, placeholder: `${journal.date} 工作记录`, onChange: (event) => setJournal({ ...journal, title: event.target.value }) })),
               h('div', { className: 'erw-field' },
@@ -2370,7 +3018,11 @@ window.__ModuleLoader__.load({
       const {
         value, onChange, roots, busy, message, onSave, onUseOnce, onCancel, onRestart,
         modelDraft, onModelChange, catalog,
+        dirRows, dirsDraft, dirInput, candidates, onDirInput, onAddDir, onRemoveDir,
       } = props;
+      const boundSummary = Object.entries(dirsDraft ?? {})
+        .map(([name, value]) => ({ name, count: (Array.isArray(value) ? value : [value]).filter(Boolean).length }))
+        .filter((row) => row.count > 0);
       const providers = catalog?.providers ?? [];
       const current = catalog?.current;
       const currentLabel = current ? `${current.provider}/${current.model}` : '未知';
@@ -2424,6 +3076,20 @@ window.__ModuleLoader__.load({
             ? `模型目录读取失败：${catalog.error}（仍可手动在 profile 里填 literatureModel）`
             : '留空时「AI 拆解」与对话用同一个模型；选了具体模型后只有文献拆解用它，日志整理与周报仍走默认模型。',
         ),
+        h('div', { className: 'erw-section' }, '项目目录'),
+        h(
+          'div',
+          { className: 'erw-notice' },
+          '项目目录已移到「项目」视图：左侧「科研条目」→ 项目，在项目卡片里直接绑定或解绑，改完立即生效。这里只显示当前绑定情况。',
+        ),
+        boundSummary.length
+          ? h('div', { className: 'erw-dash-col' }, boundSummary.map((row) => h(
+              'div',
+              { key: row.name, className: 'erw-dir-item' },
+              h('span', { className: 'erw-dir-item-path', title: row.name }, row.name),
+              h('span', { className: 'erw-dir-status' }, `${row.count} 个目录`),
+            )))
+          : h('div', { className: 'erw-dir-status' }, '还没有项目绑定工程目录'),
         h(
           'div',
           { className: 'erw-row-actions' },
@@ -2476,6 +3142,7 @@ window.__ModuleLoader__.load({
       if (/EACCES|EPERM|权限/.test(text)) return '没有读取权限';
       if (/路径越界/.test(text)) return '路径不在工作区内';
       if (/413|过大/.test(text)) return '文件过大，无法预览';
+      if (/HTTP 404|not found/i.test(text)) return '接口不存在：Host 可能是旧版本，重启 DSH 后再试';
       if (/abort|timeout|超时/i.test(text)) return '请求超时，请稍后重试';
       return text;
     }
@@ -2586,394 +3253,1286 @@ window.__ModuleLoader__.load({
 
     /* ------------------------------------------------------------------ 面板 */
 
-    function ErwPanel() {
-      const [items, setItems] = useState([]);
-      const [total, setTotal] = useState(0);
-      const [projects, setProjects] = useState([]);
+    /* ------------------------------------------------------------ 主面板工作台 */
+
+    const WORK_CSS = `
+.erw-work { display: flex; flex-direction: column; gap: 10px; height: 100%; box-sizing: border-box; padding: 14px 16px 16px; color: var(--dsw-alias-label-primary); font-size: 12px; }
+.erw-work-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.erw-work-title { font-size: 15px; font-weight: 700; }
+.erw-work-stat { font-size: 11.5px; color: var(--dsw-alias-label-secondary); font-variant-numeric: tabular-nums; }
+.erw-work-spacer { flex: 1; }
+.erw-work-btn { font-size: 11.5px; line-height: 20px; padding: 2px 9px; border-radius: 7px; cursor: pointer; border: 1px solid var(--dsw-alias-border-l2); background: transparent; color: var(--dsw-alias-label-primary); font-family: inherit; }
+.erw-work-btn[data-primary="true"] { border-color: var(--dsw-alias-brand-primary); color: var(--dsw-alias-brand-primary); font-weight: 600; }
+.erw-work-btn:disabled { opacity: .5; cursor: default; }
+.erw-work-filters { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.erw-work-input { font-size: 12px; padding: 5px 9px; border: 1px solid var(--dsw-alias-border-l2); border-radius: 8px; background: transparent; color: var(--dsw-alias-label-primary); outline: none; font-family: inherit; }
+.erw-work-input:focus { border-color: var(--dsw-alias-brand-primary); }
+.erw-work-select { font-size: 12px; padding: 5px 8px; border: 1px solid var(--dsw-alias-border-l2); border-radius: 8px; background-color: var(--dsw-alias-bg-layer-1); color: var(--dsw-alias-label-primary); outline: none; font-family: inherit; background-image: url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath fill='%239a9a9a' d='M0 0h10L5 6z'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 9px center; appearance: none; -webkit-appearance: none; padding-right: 26px; }
+.erw-work-chip { font-size: 11px; line-height: 18px; padding: 2px 10px; border: 1px solid transparent; border-radius: 999px; background: rgba(127,127,127,.10); color: var(--dsw-alias-label-secondary); cursor: pointer; font-family: inherit; white-space: nowrap; transition: background .12s ease, color .12s ease, border-color .12s ease; }
+.erw-work-chip:hover { color: var(--dsw-alias-label-primary); background: rgba(127,127,127,.18); }
+.erw-work-chip[data-active="true"] { color: #fff; border-color: #3b82f6; background: #3b82f6; font-weight: 500; }
+.erw-work-layout { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(300px, 36%) 1fr; gap: 12px; }
+.erw-work-col { display: flex; flex-direction: column; min-height: 0; gap: 6px; }
+.erw-work-rows { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 6px; padding-right: 2px; }
+.erw-work-card { display: flex; flex-direction: column; gap: 4px; width: 100%; text-align: left; padding: 8px 10px; border: 1px solid var(--dsw-alias-border-l2); border-radius: 9px; background: var(--dsw-alias-bg-layer-1); color: var(--dsw-alias-label-primary); font: inherit; cursor: pointer; }
+.erw-work-card:hover { border-color: var(--dsw-alias-brand-primary); }
+.erw-work-card[data-selected="true"] { border-color: var(--dsw-alias-brand-primary); background: var(--dsw-alias-interactive-bg-active, var(--dsw-alias-bg-layer-2)); }
+.erw-work-card-top { display: flex; align-items: center; gap: 5px; font-size: 10.5px; color: var(--dsw-alias-label-secondary); }
+.erw-work-card-title { font-size: 12.5px; font-weight: 600; line-height: 1.4; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.erw-work-card-excerpt { font-size: 11px; line-height: 1.5; color: var(--dsw-alias-label-secondary); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.erw-work-card-meta { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; font-size: 10px; color: var(--dsw-alias-label-secondary); }
+/* 主面板只注入 WORK_CSS，这几类在别处定义，这里补一份避免样式缺失 */
+.erw-kind-dot { flex: 0 0 auto; width: 7px; height: 7px; border-radius: 2px; }
+.erw-entry-cat { padding: 0 5px; border-radius: 4px; border: 1px solid var(--dsw-alias-border-l2); }
+.erw-pill { display: inline-flex; align-items: baseline; gap: 4px; font-size: 10px; padding: 2px 7px; border-radius: 999px; border: 1px solid var(--dsw-alias-border-l2); color: var(--dsw-alias-label-secondary); white-space: nowrap; }
+.erw-pill b { font-weight: 600; color: var(--dsw-alias-label-primary); font-variant-numeric: tabular-nums; }
+.erw-work-detail { min-height: 0; display: flex; flex-direction: column; gap: 8px; border: 1px solid var(--dsw-alias-border-l2); border-radius: 10px; padding: 12px 14px; overflow: hidden; background: var(--dsw-alias-bg-layer-1); }
+.erw-work-detail-head { display: flex; align-items: flex-start; gap: 8px; }
+.erw-work-detail-title { flex: 1; min-width: 0; font-size: 15px; font-weight: 700; line-height: 1.4; }
+.erw-work-meta { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 4px 12px; font-size: 11px; color: var(--dsw-alias-label-secondary); }
+.erw-work-meta b { font-weight: 600; color: var(--dsw-alias-label-primary); }
+.erw-work-tags { display: flex; flex-wrap: wrap; gap: 4px; }
+.erw-work-tag { font-size: 10px; padding: 1px 6px; border-radius: 4px; background: var(--dsw-alias-bg-layer-2, rgba(127,127,127,.14)); color: var(--dsw-alias-label-secondary); }
+.erw-work-actions { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.erw-work-note { font-size: 11px; color: var(--dsw-alias-label-secondary); }
+.erw-work-error { font-size: 11.5px; color: var(--dsw-alias-state-error-primary); }
+.erw-work-empty { flex: 1; display: flex; align-items: center; justify-content: center; font-size: 12px; color: var(--dsw-alias-label-secondary); }
+.erw-work-append { display: flex; flex-direction: column; gap: 5px; border-top: 1px solid var(--dsw-alias-border-l2); padding-top: 8px; }
+.erw-md { flex: 1; min-height: 0; overflow-y: auto; font-size: 12.5px; line-height: 1.72; }
+.erw-md h1, .erw-md h2, .erw-md h3, .erw-md h4 { margin: 12px 0 5px; line-height: 1.35; }
+.erw-md h1 { font-size: 16px; }
+.erw-md h2 { font-size: 14.5px; }
+.erw-md h3 { font-size: 13.5px; }
+.erw-md h4 { font-size: 12.5px; }
+.erw-md p { margin: 6px 0; }
+.erw-md ul, .erw-md ol { margin: 6px 0; padding-left: 20px; }
+.erw-md li { margin: 2px 0; }
+.erw-md code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 11.5px; padding: 1px 4px; border-radius: 4px; background: var(--dsw-alias-bg-layer-2, rgba(127,127,127,.14)); }
+.erw-md pre { margin: 8px 0; padding: 9px 11px; border-radius: 8px; background: var(--dsw-alias-bg-layer-2, rgba(127,127,127,.12)); overflow-x: auto; }
+.erw-md pre code { padding: 0; background: transparent; font-size: 11.5px; line-height: 1.6; }
+.erw-md blockquote { margin: 8px 0; padding: 4px 10px; border-left: 3px solid var(--dsw-alias-border-l2); color: var(--dsw-alias-label-secondary); }
+.erw-md table { border-collapse: collapse; margin: 8px 0; font-size: 11.5px; }
+.erw-md th, .erw-md td { border: 1px solid var(--dsw-alias-border-l2); padding: 4px 8px; text-align: left; }
+.erw-md th { background: var(--dsw-alias-bg-layer-2, rgba(127,127,127,.12)); }
+.erw-md a { color: var(--dsw-alias-brand-primary); text-decoration: none; }
+.erw-md a:hover { text-decoration: underline; }
+.erw-md hr { border: none; border-top: 1px solid var(--dsw-alias-border-l2); margin: 10px 0; }
+.erw-work-body { flex: 1; min-height: 0; display: grid; grid-template-columns: 104px minmax(0, 1fr); gap: 12px; }
+.erw-work-rail { display: flex; flex-direction: column; gap: 2px; padding-right: 8px; border-right: 1px solid var(--dsw-alias-border-l2); }
+.erw-work-main { min-width: 0; min-height: 0; display: flex; flex-direction: column; gap: 8px; }
+.erw-work-entries { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 8px; }
+.erw-work-analysis { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; padding-right: 2px; }
+.erw-work-grid { flex: 1; min-height: 0; overflow-y: auto; display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 8px; align-content: start; padding-right: 2px; }
+.erw-work-project { display: flex; flex-direction: column; gap: 6px; border: 1px solid var(--dsw-alias-border-l2); border-radius: 9px; background: var(--dsw-alias-bg-layer-1); padding: 9px 10px; }
+.erw-work-project-head { display: flex; align-items: baseline; gap: 8px; width: 100%; padding: 0; border: none; background: transparent; color: var(--dsw-alias-label-primary); font: inherit; text-align: left; cursor: pointer; }
+.erw-work-project-head:hover .erw-work-project-name { color: #3b82f6; }
+.erw-work-project-name { flex: 1; min-width: 0; font-size: 12.5px; font-weight: 600; line-height: 1.4; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.erw-work-project-meta { flex: 0 0 auto; font-size: 10.5px; color: var(--dsw-alias-label-secondary); font-variant-numeric: tabular-nums; }
+.erw-dir-editor { display: flex; flex-direction: column; gap: 4px; border-top: 1px dashed var(--dsw-alias-border-l2); padding-top: 6px; }
+.erw-picker-mask { position: fixed; inset: 0; z-index: 4000; background: rgba(0,0,0,.32); display: flex; align-items: center; justify-content: center; padding: 24px; }
+.erw-picker { display: flex; flex-direction: column; gap: 8px; width: min(520px, 100%); max-height: min(560px, 100%); box-sizing: border-box; padding: 12px 14px; border-radius: 12px; background: var(--dsw-alias-bg-layer-1, #fff); border: 1px solid var(--dsw-alias-border-l2); box-shadow: 0 18px 48px rgba(0,0,0,.28); }
+.erw-picker-head { display: flex; align-items: center; gap: 8px; }
+.erw-picker-title { font-size: 13px; font-weight: 700; }
+.erw-picker-path { font-size: 11px; color: var(--dsw-alias-label-secondary); font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.erw-picker-list { flex: 1; min-height: 180px; max-height: 360px; overflow-y: auto; display: flex; flex-direction: column; gap: 2px; border: 1px solid var(--dsw-alias-border-l2); border-radius: 8px; padding: 4px; }
+.erw-picker-item { display: flex; align-items: center; gap: 6px; width: 100%; padding: 5px 8px; border: none; border-radius: 6px; background: transparent; color: var(--dsw-alias-label-primary); font: inherit; font-size: 12px; text-align: left; cursor: pointer; }
+.erw-picker-item:hover { background: rgba(127,127,127,.12); }
+.erw-picker-icon { flex: 0 0 auto; width: 16px; text-align: center; }
+.erw-picker-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.erw-picker-foot { display: flex; align-items: center; gap: 6px; }
+.erw-dir-dot { flex: 0 0 auto; width: 6px; height: 6px; border-radius: 999px; }
+@media (max-width: 900px) {
+  .erw-work-layout { grid-template-columns: 1fr; grid-template-rows: minmax(180px, 40%) 1fr; }
+  .erw-work-body { grid-template-columns: 1fr; }
+  .erw-work-rail { flex-direction: row; overflow-x: auto; padding: 0 0 6px; border-right: none; border-bottom: 1px solid var(--dsw-alias-border-l2); }
+}
+`;
+
+    /** 去掉 frontmatter：详情按正文渲染，元信息已经在下面的字段网格里展示。 */
+    function stripFrontmatter(text) {
+      return String(text ?? '').replace(/^---\r?\n[\s\S]*?\r?\n---\r?\n?/, '').trim();
+    }
+
+    /** 行内 Markdown：代码、粗体、斜体、链接。 */
+    function renderInline(text, prefix) {
+      const nodes = [];
+      let rest = String(text ?? '');
+      let index = 0;
+      const pattern = /(`[^`]+`)|(\*\*[^*]+\*\*)|(\*[^*\n]+\*)|(!?\[[^\]]*\]\([^)]+\))/;
+      while (rest) {
+        const match = pattern.exec(rest);
+        if (!match) {
+          nodes.push(rest);
+          break;
+        }
+        if (match.index > 0) nodes.push(rest.slice(0, match.index));
+        const token = match[0];
+        const key = `${prefix}-i${index++}`;
+        if (token.startsWith('`')) {
+          nodes.push(h('code', { key }, token.slice(1, -1)));
+        } else if (token.startsWith('**')) {
+          nodes.push(h('strong', { key }, token.slice(2, -2)));
+        } else if (token.startsWith('*')) {
+          nodes.push(h('em', { key }, token.slice(1, -1)));
+        } else {
+          const link = /\[([^\]]*)\]\(([^)]+)\)/.exec(token);
+          if (link && !token.startsWith('!')) {
+            nodes.push(h('a', { key, href: link[2], target: '_blank', rel: 'noreferrer' }, link[1] || link[2]));
+          } else if (link) {
+            nodes.push(h('span', { key, className: 'erw-work-note' }, '[图片]'));
+          } else {
+            nodes.push(token);
+          }
+        }
+        rest = rest.slice(match.index + token.length);
+      }
+      return nodes;
+    }
+
+    /** 块级 Markdown：标题、列表、代码块、表格、引用、分割线、段落。够渲染知识条目正文。 */
+    function renderMarkdown(text) {
+      const lines = String(text ?? '').replace(/\r\n?/g, '\n').split('\n');
+      const blocks = [];
+      let i = 0;
+      let key = 0;
+      const nextKey = () => `b${key++}`;
+      while (i < lines.length) {
+        const line = lines[i];
+        if (!line.trim()) {
+          i += 1;
+          continue;
+        }
+        if (/^```/.test(line.trim())) {
+          const buffer = [];
+          i += 1;
+          while (i < lines.length && !/^```/.test(lines[i].trim())) {
+            buffer.push(lines[i]);
+            i += 1;
+          }
+          i += 1;
+          blocks.push(h('pre', { key: nextKey() }, h('code', null, buffer.join('\n'))));
+          continue;
+        }
+        const heading = /^(#{1,6})\s+(.*)$/.exec(line);
+        if (heading) {
+          const level = Math.min(4, heading[1].length);
+          blocks.push(h(`h${level}`, { key: nextKey() }, renderInline(heading[2], `h${key}`)));
+          i += 1;
+          continue;
+        }
+        if (/^\s*(?:[-*_])\s*(?:[-*_])\s*(?:[-*_])/.test(line)) {
+          blocks.push(h('hr', { key: nextKey() }));
+          i += 1;
+          continue;
+        }
+        if (/^\s*\|/.test(line) && /^\s*\|?[\s:|-]+\|?\s*$/.test(lines[i + 1] ?? '')) {
+          const split = (row) => row.trim().replace(/^\|/, '').replace(/\|$/, '').split('|').map((cell) => cell.trim());
+          const head = split(line);
+          i += 2;
+          const rows = [];
+          while (i < lines.length && /^\s*\|/.test(lines[i])) {
+            rows.push(split(lines[i]));
+            i += 1;
+          }
+          const tableKey = key;
+          blocks.push(h(
+            'table',
+            { key: nextKey() },
+            h('thead', null, h('tr', null, head.map((cell, ci) => h('th', { key: `h${tableKey}-${ci}` }, renderInline(cell, `th${tableKey}-${ci}`))))),
+            h('tbody', null, rows.map((row, ri) => h(
+              'tr',
+              { key: `r${tableKey}-${ri}` },
+              row.map((cell, ci) => h('td', { key: `c${tableKey}-${ri}-${ci}` }, renderInline(cell, `td${tableKey}-${ri}-${ci}`))),
+            ))),
+          ));
+          continue;
+        }
+        if (/^>\s?/.test(line)) {
+          const buffer = [];
+          while (i < lines.length && /^>\s?/.test(lines[i])) {
+            buffer.push(lines[i].replace(/^>\s?/, ''));
+            i += 1;
+          }
+          blocks.push(h('blockquote', { key: nextKey() }, renderInline(buffer.join(' '), `q${key}`)));
+          continue;
+        }
+        const bullet = /^(\s*)([-*+]|\d+[.)])\s+/;
+        if (bullet.test(line)) {
+          const ordered = /^\s*\d+[.)]\s+/.test(line);
+          const items = [];
+          while (i < lines.length && bullet.test(lines[i])) {
+            items.push(lines[i].replace(bullet, ''));
+            i += 1;
+          }
+          const listKey = key;
+          blocks.push(h(
+            ordered ? 'ol' : 'ul',
+            { key: nextKey() },
+            items.map((item, ii) => h('li', { key: `l${listKey}-${ii}` }, renderInline(item, `li${listKey}-${ii}`))),
+          ));
+          continue;
+        }
+        const paragraph = [];
+        while (i < lines.length && lines[i].trim()
+          && !/^```/.test(lines[i].trim())
+          && !/^#{1,6}\s/.test(lines[i])
+          && !/^>\s?/.test(lines[i])
+          && !bullet.test(lines[i])
+          && !/^\s*\|/.test(lines[i])) {
+          paragraph.push(lines[i].trim());
+          i += 1;
+        }
+        blocks.push(h('p', { key: nextKey() }, renderInline(paragraph.join(' '), `p${key}`)));
+      }
+      return blocks;
+    }
+
+    /** 主面板「分析」视图：宽屏多栏，复用右侧栏的图表组件。 */
+    function WorkAnalysis(props) {
+      const { entries, projects, onOpenEntry, onOpenProject } = props;
+      const [range, setRange] = useState('all');
+      const [kind, setKind] = useState('all');
+      const [project, setProject] = useState('all');
+      const now = new Date();
+      const cutoff = range === '30d' ? addDays(now, -30) : range === '90d' ? addDays(now, -90) : range === 'year' ? new Date(now.getFullYear(), 0, 1) : null;
+
+      const inRange = (entry) => {
+        if (!cutoff) return true;
+        const date = toDate(entry.updated);
+        return Boolean(date) && date >= cutoff;
+      };
+      const inKind = (entry) => kind === 'all' || entry.kind === kind;
+      const inProject = (entry) => project === 'all'
+        || (project === '__none__' ? (entry.projects ?? []).length === 0 : (entry.projects ?? []).includes(project));
+
+      const kindBase = entries.filter((entry) => inRange(entry) && inProject(entry));
+      const projectBase = entries.filter((entry) => inRange(entry) && inKind(entry));
+      const filtered = entries.filter((entry) => inRange(entry) && inKind(entry) && inProject(entry));
+      const byUpdatedDesc = (a, b) => String(b.updated ?? '').localeCompare(String(a.updated ?? ''));
+
+      const kindRows = [...countBy(kindBase, (entry) => entry.kind).entries()]
+        .map(([key, count]) => ({ key, label: kindLabel(key), count, color: kindColor(key) }))
+        .sort((a, b) => b.count - a.count);
+      const kindOptions = KIND_ORDER.filter((key) => entries.some((entry) => entry.kind === key));
+
+      const projectRows = projects
+        .map((item) => {
+          const bucket = projectBase.filter((entry) => (entry.projects ?? []).includes(item.name));
+          const kinds = countBy(bucket, (entry) => entry.kind);
+          return {
+            key: item.name,
+            label: item.name,
+            count: bucket.length,
+            segments: [...kinds.entries()].sort((a, b) => b[1] - a[1]).map(([key, count]) => ({ color: kindColor(key), count })),
+            project: item,
+            latest: bucket.slice().sort(byUpdatedDesc).slice(0, 2),
+            onPick: () => onOpenProject(item),
+          };
+        })
+        .sort((a, b) => b.count - a.count || String(b.project.updated ?? '').localeCompare(String(a.project.updated ?? '')));
+      const projectMax = Math.max(1, ...projectRows.map((row) => row.count));
+      const tagRanking = [...countBy(filtered.flatMap((entry) => entry.tags ?? []), (value) => value).entries()].sort((a, b) => b[1] - a[1]);
+
+      const monthCounts = countBy(filtered.map((entry) => monthKey(entry.updated)).filter(Boolean), (key) => key);
+      const monthKeys = [...monthCounts.keys()].sort();
+      const timeline = monthKeys.length
+        ? monthSpan(monthKeys[0], monthKeys[monthKeys.length - 1]).slice(-18).map((key) => ({ key, count: monthCounts.get(key) ?? 0 }))
+        : [];
+      const dayCounts = countBy(filtered.map((entry) => toDate(entry.updated)).filter(Boolean).map(isoDate), (key) => key);
+      const heatStart = startOfWeek(-11);
+      const heatDays = [];
+      for (let index = 0; index < 84; index += 1) {
+        const date = addDays(heatStart, index);
+        const key = isoDate(date);
+        heatDays.push({ key, count: date > now ? 0 : dayCounts.get(key) ?? 0, future: date > now });
+      }
+
+      const assigned = filtered.filter((entry) => (entry.projects ?? []).length > 0).length;
+      const recent30 = filtered.filter((entry) => {
+        const date = toDate(entry.updated);
+        return Boolean(date) && date >= addDays(now, -30);
+      }).length;
+      const created30 = filtered.filter((entry) => {
+        const date = toDate(entry.created);
+        return Boolean(date) && date >= addDays(now, -30);
+      }).length;
+
+      // 类型 × 项目矩阵
+      const matrixKinds = kindOptions.map((key) => ({ key, label: kindLabel(key) }));
+      const matrixRows = projects.map((item) => {
+        const bucket = projectBase.filter((entry) => (entry.projects ?? []).includes(item.name));
+        return { key: item.name, label: item.name, total: bucket.length, cells: matrixKinds.map((item2) => bucket.filter((entry) => entry.kind === item2.key).length) };
+      });
+      const matrixNone = {
+        key: '__none__',
+        label: '未归属项目',
+        total: projectBase.filter((entry) => (entry.projects ?? []).length === 0).length,
+        cells: matrixKinds.map((item2) => projectBase.filter((entry) => (entry.projects ?? []).length === 0 && entry.kind === item2.key).length),
+      };
+
+      const gaps = [
+        { key: 'no-project', label: '未归属项目', rows: entries.filter((entry) => (entry.projects ?? []).length === 0) },
+        { key: 'no-tag', label: '没有标签', rows: entries.filter((entry) => !(entry.tags ?? []).length) },
+        { key: 'no-excerpt', label: '没有摘要', rows: entries.filter((entry) => !entry.excerpt) },
+        { key: 'no-status', label: '没标状态', rows: entries.filter((entry) => !entry.status) },
+        { key: 'template', label: '模板不全', rows: entries.filter((entry) => templateIssues(entry).length > 0) },
+      ].filter((item) => item.rows.length > 0);
+
+      return h(
+        'div',
+        { className: 'erw-work-analysis' },
+        h(
+          'div',
+          { className: 'erw-ctl' },
+          h(
+            'div',
+            { className: 'erw-ctl-row' },
+            h('span', { className: 'erw-ctl-label' }, '时间'),
+            RANGE_OPTIONS.map(([value, label]) => h(
+              'button',
+              { key: value, type: 'button', className: 'erw-chip', 'data-active': String(range === value), onClick: () => setRange(value) },
+              label,
+            )),
+            h('span', { className: 'erw-ctl-label' }, '类型'),
+            h('button', { type: 'button', className: 'erw-chip', 'data-active': String(kind === 'all'), onClick: () => setKind('all') }, '全部'),
+            kindOptions.map((value) => h(
+              'button',
+              { key: value, type: 'button', className: 'erw-chip', 'data-active': String(kind === value), onClick: () => setKind(kind === value ? 'all' : value) },
+              kindLabel(value),
+            )),
+            h(
+              'select',
+              { className: 'erw-work-select', value: project, 'aria-label': '分析按项目筛选', onChange: (event) => setProject(event.target.value) },
+              h('option', { value: 'all' }, '全部项目'),
+              h('option', { value: '__none__' }, '未归属任何项目'),
+              projects.map((item) => h('option', { key: item.name, value: item.name }, item.name)),
+            ),
+            h('span', { className: 'erw-work-stat' }, `筛出 ${filtered.length} / ${entries.length} 条`),
+          ),
+        ),
+        h(
+          'div',
+          { className: 'erw-kpis' },
+          h(KpiCard, { label: '条目', value: filtered.length, hint: `全库 ${entries.length} 条` }),
+          h(KpiCard, { label: '涉及项目', value: new Set(filtered.flatMap((entry) => entry.projects ?? [])).size, hint: `目录 ${projects.length} 个` }),
+          h(KpiCard, { label: '已挂项目', value: percent(assigned, filtered.length), hint: `${assigned} 条有关联` }),
+          h(KpiCard, { label: '近 30 天更新', value: recent30, hint: `其中新增 ${created30}` }),
+          h(KpiCard, { label: '未归属', value: filtered.length - assigned, hint: '无项目关联' }),
+          h(KpiCard, { label: '标签', value: tagRanking.length, hint: `置顶 ${filtered.filter((entry) => entry.pinned).length} 条` }),
+        ),
+        h(
+          'div',
+          { className: 'erw-grid2' },
+          h(
+            'div',
+            { className: 'erw-panel-card' },
+            h('div', { className: 'erw-card-head' },
+              h('span', { className: 'erw-card-title' }, '条目类型分布'),
+              h('span', { className: 'erw-card-sub' }, '点扇区或图例筛选')),
+            kindRows.length
+              ? h('div', { className: 'erw-donut-row' },
+                  h(KindDonut, { rows: kindRows, total: kindBase.length, active: kind, onPick: (key) => setKind(kind === key ? 'all' : key) }),
+                  h(KindLegend, { rows: kindRows, total: kindBase.length, active: kind, onPick: (key) => setKind(kind === key ? 'all' : key) }))
+              : h('div', { className: 'erw-empty' }, '当前筛选下没有条目'),
+          ),
+          h(
+            'div',
+            { className: 'erw-panel-card' },
+            h('div', { className: 'erw-card-head' }, h('span', { className: 'erw-card-title' }, '更新趋势'), h('span', { className: 'erw-card-sub' }, '按月')),
+            timeline.length ? h(MonthBars, { data: timeline, active: '', onPick: () => {} }) : h('div', { className: 'erw-empty' }, '暂无时间数据'),
+          ),
+        ),
+        h(
+          'div',
+          { className: 'erw-grid2' },
+          h(
+            'div',
+            { className: 'erw-panel-card' },
+            h('div', { className: 'erw-card-head' }, h('span', { className: 'erw-card-title' }, '项目规模'), h('span', { className: 'erw-card-sub' }, '点开项目')),
+            projectRows.length
+              ? h(HBars, { rows: projectRows, max: projectMax, active: project, unit: ' 条' })
+              : h('div', { className: 'erw-empty' }, '暂无项目'),
+          ),
+          h(
+            'div',
+            { className: 'erw-panel-card' },
+            h('div', { className: 'erw-card-head' }, h('span', { className: 'erw-card-title' }, '标签排行'), h('span', { className: 'erw-card-sub' }, `共 ${tagRanking.length} 个`)),
+            tagRanking.length
+              ? h(HBars, {
+                  rows: tagRanking.slice(0, 10).map(([key, count]) => ({ key, label: key, count })),
+                  max: tagRanking[0][1],
+                  active: '',
+                  unit: ' 次',
+                })
+              : h('div', { className: 'erw-empty' }, '没有标签'),
+          ),
+        ),
+        h(
+          'div',
+          { className: 'erw-panel-card' },
+          h('div', { className: 'erw-card-head' },
+            h('span', { className: 'erw-card-title' }, '类型 × 项目'),
+            h('span', { className: 'erw-card-sub' }, '行是项目，列是类型，格子里是条数')),
+          h(
+            'table',
+            { className: 'erw-matrix' },
+            h('thead', null, h('tr', null,
+              h('th', null, '项目'),
+              matrixKinds.map((item) => h('th', { key: item.key }, item.label)),
+              h('th', null, '合计'))),
+            h('tbody', null, [...matrixRows, matrixNone].map((row) => h(
+              'tr',
+              { key: row.key },
+              h('td', { title: row.label }, row.label),
+              row.cells.map((count, index) => h('td', {
+                key: index,
+                'data-zero': String(count === 0),
+                style: count ? { background: `color-mix(in srgb, ${kindColor(matrixKinds[index].key)} ${Math.min(70, 12 + count * 6)}%, transparent)` } : undefined,
+              }, count || '')),
+              h('td', null, row.total),
+            ))),
+          ),
+        ),
+        h(
+          'div',
+          { className: 'erw-grid2' },
+          h(
+            'div',
+            { className: 'erw-panel-card' },
+            h('div', { className: 'erw-card-head' }, h('span', { className: 'erw-card-title' }, '近期活跃'), h('span', { className: 'erw-card-sub' }, '近 12 周按天')),
+            h(Heatmap, { days: heatDays }),
+          ),
+          h(
+            'div',
+            { className: 'erw-panel-card' },
+            h(
+              'div',
+              { className: 'erw-card-head' },
+              h('span', { className: 'erw-card-title' }, '数据缺口'),
+              h('span', { className: 'erw-card-sub' }, gaps.length ? `${gaps.length} 类` : '全部完整'),
+            ),
+            gaps.length
+              ? h(
+                  'div',
+                  { className: 'erw-dash-col' },
+                  gaps.map((gap) => h(
+                    'div',
+                    { key: gap.key, className: 'erw-gap-row' },
+                    h(
+                      'div',
+                      { className: 'erw-gap-head' },
+                      h('span', { className: 'erw-gap-label' }, gap.label),
+                      h('span', { className: 'erw-gap-count' }, `${gap.rows.length} 条`),
+                    ),
+                    h('div', { className: 'erw-pills' }, gap.rows.slice(0, 6).map((entry) => h(
+                      'button',
+                      {
+                        key: entry.path,
+                        type: 'button',
+                        className: 'erw-pill',
+                        title: `${entry.path}${templateIssues(entry).length ? `（${templateIssues(entry).join('、')}）` : ''}`,
+                        onClick: () => onOpenEntry(entry),
+                      },
+                      h('span', null, splitTitle(entry.title || entry.name, entry.kind).main),
+                    ))),
+                  )),
+                )
+              : h('div', { className: 'erw-work-note' }, '所有条目都完整'),
+          ),
+        ),
+        h(
+          'div',
+          { className: 'erw-panel-card' },
+          h('div', { className: 'erw-card-head' }, h('span', { className: 'erw-card-title' }, '最近更新'), h('span', { className: 'erw-card-sub' }, '前 8 条，点开看正文')),
+          filtered.slice().sort(byUpdatedDesc).slice(0, 8).map((entry) => h(EntryRow, { key: entry.path, entry, onOpen: onOpenEntry, showProject: true })),
+        ),
+      );
+    }
+
+    /** 主面板「项目」视图：卡片网格。 */
+    /** DSH 桌面端注入的原生目录选择器（Electron dialog），返回绝对路径或 null。 */
+    function nativePickDirectory() {
+      try {
+        const api = typeof window !== 'undefined' ? window.__DSH_DIRECTORY_PICKER__ : undefined;
+        if (!api || typeof api.pick !== 'function') return null;
+        return Promise.resolve(api.pick());
+      } catch {
+        return null;
+      }
+    }
+
+    /** 目录选择器：点开逐层选文件夹，结果回填给绑定输入框。 */
+    function DirPicker(props) {
+      const { startPath, onPick, onClose } = props;
+      const [current, setCurrent] = useState('');
+      const [listing, setListing] = useState({ dirs: [], parent: '', path: '', drives: false, error: '' });
       const [loading, setLoading] = useState(false);
+
+      const load = useCallback(async (target) => {
+        setLoading(true);
+        try {
+          const params = new URLSearchParams();
+          if (target) params.set('path', target);
+          const data = await api(`/fs/list?${params.toString()}`);
+          setListing({ dirs: Array.isArray(data.dirs) ? data.dirs : [], parent: data.parent ?? '', path: data.path ?? '', drives: Boolean(data.drives), error: '' });
+          setCurrent(data.path ?? '');
+        } catch (err) {
+          setListing((prev) => ({ ...prev, error: friendlyError(err) }));
+        } finally {
+          setLoading(false);
+        }
+      }, []);
+
+      useEffect(() => {
+        load(startPath || '');
+      }, [load, startPath]);
+
+      return h(
+        'div',
+        { className: 'erw-picker-mask', onClick: onClose },
+        h(
+          'div',
+          { className: 'erw-picker', onClick: (event) => event.stopPropagation() },
+          h(
+            'div',
+            { className: 'erw-picker-head' },
+            h('span', { className: 'erw-picker-title' }, '选择工程目录'),
+            h('span', { style: { flex: 1 } }),
+            h('button', { type: 'button', className: 'erw-dir-del', title: '关闭', onClick: onClose }, '×'),
+          ),
+          h(
+            'div',
+            { className: 'erw-picker-path', title: current || '（选择磁盘）' },
+            current || (listing.drives ? '选择磁盘' : ''),
+          ),
+          h(
+            'div',
+            { className: 'erw-picker-list' },
+            listing.parent
+              ? h('button', { type: 'button', className: 'erw-picker-item', onClick: () => load(listing.parent) }, '↩ 上一级')
+              : null,
+            listing.dirs.length
+              ? listing.dirs.map((item) => h(
+                  'button',
+                  {
+                    key: item.path,
+                    type: 'button',
+                    className: 'erw-picker-item',
+                    title: item.path,
+                    onClick: () => load(item.path),
+                  },
+                  h('span', { className: 'erw-picker-icon' }, listing.drives ? '💽' : '📁'),
+                  h('span', { className: 'erw-picker-name' }, item.name),
+                  item.isGit ? h('span', { className: 'erw-pill' }, 'git') : null,
+                ))
+              : h('div', { className: 'erw-work-note' }, loading ? '读取中…' : '没有子目录'),
+            listing.error ? h('div', { className: 'erw-work-error' }, listing.error) : null,
+          ),
+          h(
+            'div',
+            { className: 'erw-picker-foot' },
+            h('span', { className: 'erw-work-note' }, current ? '选中的目录会填入绑定框' : '先选磁盘'),
+            h('span', { style: { flex: 1 } }),
+            h('button', { type: 'button', className: 'erw-work-btn', onClick: onClose }, '取消'),
+            h('button', {
+              type: 'button',
+              className: 'erw-work-btn',
+              'data-primary': 'true',
+              disabled: !current,
+              onClick: () => {
+                if (current) onPick(current);
+                onClose();
+              },
+            }, '用这个目录'),
+          ),
+        ),
+      );
+    }
+
+    /** 项目目录编辑：卡片内直接增删绑定，改完立即写回配置。 */
+    function ProjectDirEditor(props) {
+      const { projectName, dirs, statusMap, candidates, busy, onChange } = props;
+      const [draft, setDraft] = useState('');
+      const [picking, setPicking] = useState(false);
+      const statusOf = (dir) => (statusMap?.[dir] ?? null);
+      const submit = () => {
+        const value = draft.trim();
+        if (!value) return;
+        if (dirs.includes(value)) {
+          setDraft('');
+          return;
+        }
+        setDraft('');
+        onChange([...dirs, value]);
+      };
+      return h(
+        'div',
+        { className: 'erw-dir-editor' },
+        dirs.length
+          ? dirs.map((dir, index) => {
+              const state = statusOf(dir);
+              return h(
+                'div',
+                { key: `${dir}-${index}`, className: 'erw-dir-item' },
+                h('span', {
+                  className: 'erw-dir-dot',
+                  style: { background: state && state.exists === false ? 'var(--dsw-alias-state-error-primary, #e5484d)' : '#2f9e44' },
+                  title: state
+                    ? (state.exists ? (state.isGit ? `git · ${state.lastCommit || '无提交'}` : '目录存在（非 git）') : '目录不存在')
+                    : '未校验',
+                }),
+                h('span', { className: 'erw-dir-item-path', title: dir }, dir),
+                h('button', {
+                  type: 'button',
+                  className: 'erw-dir-del',
+                  title: '移除这个目录',
+                  disabled: busy,
+                  onClick: () => onChange(dirs.filter((_, position) => position !== index)),
+                }, '×'),
+              );
+            })
+          : h('div', { className: 'erw-dir-status' }, '尚未绑定：输入路径或点「浏览…」选择文件夹'),
+        h(
+          'div',
+          { className: 'erw-dir-add' },
+          h('input', {
+            className: 'erw-work-input',
+            type: 'text',
+            list: 'erw-dir-candidates',
+            value: draft,
+            placeholder: '绑定目录，如 D:/Project/xxx',
+            'aria-label': `绑定目录：${projectName}`,
+            onChange: (event) => setDraft(event.target.value),
+            onKeyDown: (event) => {
+              if (event.key === 'Enter') submit();
+            },
+          }),
+          h('button', {
+            type: 'button',
+            className: 'erw-work-btn',
+            disabled: busy,
+            title: '浏览文件夹',
+            onClick: async () => {
+              const pending = nativePickDirectory();
+              if (pending) {
+                try {
+                  const picked = await pending;
+                  if (picked) setDraft(picked);
+                  return;
+                } catch {
+                  // 原生对话框失败时退回内置浏览器
+                }
+              }
+              setPicking(true);
+            },
+          }, '浏览…'),
+          h('button', { type: 'button', className: 'erw-work-btn', onClick: submit, disabled: busy || !draft.trim() }, busy ? '…' : '绑定'),
+        ),
+        picking
+          ? h(DirPicker, {
+              startPath: draft.trim() || (candidates?.[0]?.path ?? ''),
+              onPick: (picked) => setDraft(picked),
+              onClose: () => setPicking(false),
+            })
+          : null,
+      );
+    }
+
+    /** 「项目」视图：卡片网格，每张卡直接绑定/解绑工程目录。 */
+    function WorkProjects(props) {
+      const { projects, entries, onOpenProject, dirs, statusRows, candidates, busy, onSaveDirs } = props;
+      const byUpdatedDesc = (a, b) => String(b.updated ?? '').localeCompare(String(a.updated ?? ''));
+      const rows = projects.map((item) => {
+        const bucket = entries.filter((entry) => (entry.projects ?? []).includes(item.name));
+        const kinds = countBy(bucket, (entry) => entry.kind);
+        return {
+          key: item.name,
+          label: item.name,
+          count: bucket.length,
+          segments: [...kinds.entries()].sort((a, b) => b[1] - a[1]).map(([key, count]) => ({ color: kindColor(key), count })),
+          project: item,
+          latest: bucket.slice().sort(byUpdatedDesc).slice(0, 2),
+        };
+      }).sort((a, b) => b.count - a.count);
+      const max = Math.max(1, ...rows.map((row) => row.count));
+
+      return h(
+        'div',
+        { className: 'erw-work-grid' },
+        rows.length
+          ? rows.map((row) => {
+              const bound = dirs[row.label] ?? [];
+              const statusMap = {};
+              for (const item of statusRows[row.label] ?? []) statusMap[item.dir] = item;
+              return h(
+                'div',
+                { key: row.key, className: 'erw-work-project' },
+                h(
+                  'button',
+                  { type: 'button', className: 'erw-work-project-head', title: row.project.path, onClick: () => onOpenProject(row.project) },
+                  h('span', { className: 'erw-work-project-name' }, row.label),
+                  h('span', { className: 'erw-work-project-meta' }, `${row.count} 条${bound.length ? ` · ${bound.length} 个目录` : ''}`),
+                ),
+                h(
+                  'div',
+                  { className: 'erw-hbar-track' },
+                  row.segments.map((segment, index) => h('span', {
+                    key: index,
+                    className: 'erw-hbar-seg',
+                    style: { width: `${max ? (segment.count / max) * 100 : 0}%`, background: segment.color },
+                  })),
+                ),
+                h(ProjectDirEditor, {
+                  projectName: row.label,
+                  dirs: bound,
+                  statusMap,
+                  candidates,
+                  busy,
+                  onChange: (next) => onSaveDirs(row.label, next),
+                }),
+              );
+            })
+          : h('div', { className: 'erw-work-empty' }, '暂无项目'),
+      );
+    }
+
+    /** 主面板列表行：类型色点 + 去前缀标题 + 摘要 + 项目/标签/日期。 */
+    function WorkRow(props) {
+      const { entry, selected, onOpen } = props;
+      const { main, category } = splitTitle(entry.title || entry.name, entry.kind);
+      return h(
+        'button',
+        {
+          type: 'button',
+          className: 'erw-work-card',
+          'data-selected': String(selected),
+          title: entry.path,
+          onClick: () => onOpen(entry),
+        },
+        h(
+          'div',
+          { className: 'erw-work-card-top' },
+          h('span', { className: 'erw-kind-dot', style: { background: kindColor(entry.kind) } }),
+          h('span', null, kindLabel(entry.kind)),
+          category ? h('span', { className: 'erw-entry-cat' }, category) : null,
+          entry.status ? h('span', { className: 'erw-pill' }, entry.status) : null,
+          h('span', { style: { flex: 1 } }),
+          h('span', null, formatTime(entry.updated)),
+        ),
+        h('div', { className: 'erw-work-card-title' }, main),
+        entry.excerpt ? h('div', { className: 'erw-work-card-excerpt' }, entry.excerpt) : null,
+        h(
+          'div',
+          { className: 'erw-work-card-meta' },
+          entry.projects?.length ? h('span', null, entry.projects.join(' / ')) : h('span', null, '未归属项目'),
+          (entry.tags ?? []).slice(0, 3).map((tag) => h('span', { key: tag, className: 'erw-work-tag' }, tag)),
+        ),
+      );
+    }
+
+    /** 详情：元信息表格 + Markdown 正文 + 复制/追加。 */
+    function WorkDetail(props) {
+      const { entry, body, appendText, setAppendText, onSubmitAppend, onCopy, notice, busy } = props;
+      if (!entry) {
+        return h('div', { className: 'erw-work-detail' },
+          h('div', { className: 'erw-work-empty' }, '从左侧选一条条目查看正文'));
+      }
+      const { main } = splitTitle(entry.title || entry.name, entry.kind);
+      const meta = [
+        ['类型', kindLabel(entry.kind)],
+        ['项目', (entry.projects ?? []).join(' / ') || '未归属'],
+        ['状态', entry.status || '—'],
+        ['更新', formatTime(entry.updated) || '—'],
+        ['创建', formatTime(entry.created) || '—'],
+        ['路径', entry.path],
+      ];
+      if (entry.kind === 'literature') {
+        if (entry.authors) meta.push(['作者', entry.authors]);
+        if (entry.venue) meta.push(['期刊', entry.venue]);
+        if (entry.year) meta.push(['年份', entry.year]);
+        if (entry.doi) meta.push(['DOI', entry.doi]);
+      }
+      return h(
+        'div',
+        { className: 'erw-work-detail' },
+        h(
+          'div',
+          { className: 'erw-work-detail-head' },
+          h('span', { className: 'erw-kind-dot', style: { background: kindColor(entry.kind), marginTop: 6 } }),
+          h('span', { className: 'erw-work-detail-title' }, main),
+        ),
+        h(
+          'div',
+          { className: 'erw-work-actions' },
+          entry.id ? h('button', { type: 'button', className: 'erw-work-btn', onClick: () => onCopy(entry.id, '条目 id ') }, '复制 id') : null,
+          h('button', { type: 'button', className: 'erw-work-btn', onClick: () => onCopy(body.text ?? '', '正文') }, '复制正文'),
+          h('button', { type: 'button', className: 'erw-work-btn', onClick: () => onCopy(`Knowledge/${entry.path}`, '路径') }, '复制路径'),
+          entry.attachment ? h('span', { className: 'erw-work-tag' }, '有 PDF 附件') : null,
+          entry.pinned ? h('span', { className: 'erw-work-tag' }, '置顶') : null,
+        ),
+        h(
+          'div',
+          { className: 'erw-work-meta' },
+          meta.map(([label, value]) => h('span', { key: label, title: value }, h('b', null, `${label}：`), value)),
+        ),
+        (entry.tags ?? []).length
+          ? h('div', { className: 'erw-work-tags' }, entry.tags.map((tag) => h('span', { key: tag, className: 'erw-work-tag' }, tag)))
+          : null,
+        body.loading
+          ? h('div', { className: 'erw-work-note' }, '正在读取正文…')
+          : body.error
+            ? h('div', { className: 'erw-work-error' }, `读取失败：${body.error}`)
+            : h('div', { className: 'erw-md' }, renderMarkdown(body.text)),
+        h(
+          'div',
+          { className: 'erw-work-append' },
+          h('textarea', {
+            className: 'erw-work-input',
+            rows: 3,
+            value: appendText,
+            placeholder: entry.id ? '追加一段 Markdown 到这条目（写入后立即生效）…' : '该条目没有 id（索引外的文件），无法追加',
+            disabled: !entry.id,
+            onChange: (event) => setAppendText(event.target.value),
+            style: { resize: 'vertical', width: '100%', boxSizing: 'border-box', fontFamily: 'inherit' },
+          }),
+          h(
+            'div',
+            { className: 'erw-work-actions' },
+            h('button', { type: 'button', className: 'erw-work-btn', 'data-primary': 'true', onClick: onSubmitAppend, disabled: !entry.id || busy || !appendText.trim() }, busy ? '写入中…' : '追加到本条'),
+            notice ? h('span', { className: 'erw-work-note' }, notice) : null,
+          ),
+        ),
+      );
+    }
+
+    /**
+     * 主面板「科研条目」工作台：左侧全量条目列表（262 条来自文件扫描，非索引的 50 条），
+     * 右侧 Markdown 详情，支持搜索/类型/项目/状态/排序与追加正文。
+     */
+    function ErwPanel() {
+      const [entries, setEntries] = useState([]);
+      const [projects, setProjects] = useState([]);
+      const [loading, setLoading] = useState(true);
       const [error, setError] = useState('');
       const [query, setQuery] = useState('');
       const [kind, setKind] = useState('');
       const [project, setProject] = useState('');
-      const [detail, setDetail] = useState(null);
-      const [mode, setMode] = useState('list');
-      const [form, setForm] = useState({ kind: 'note', name: '', category: '方法', project: '', body: '' });
-      const [notice, setNotice] = useState('');
+      const [status, setStatus] = useState('');
+      const [sort, setSort] = useState('updated');
+      const [selected, setSelected] = useState(null);
+      const [body, setBody] = useState({ loading: false, text: '', error: '' });
       const [appendText, setAppendText] = useState('');
+      const [busy, setBusy] = useState(false);
+      const [notice, setNotice] = useState('');
+      const [newOpen, setNewOpen] = useState(false);
+      const [view, setView] = useState('analysis');
+      const [dirBusy, setDirBusy] = useState(false);
+      const [projectDirs, setProjectDirs] = useState({ dirs: {}, rows: [], candidates: [] });
+      const [dirsDraft, setDirsDraft] = useState({});
+      const [form, setForm] = useState({ kind: 'note', name: '', category: '方法', project: '', body: '' });
+      const seq = useRef(0);
+      const timer = useRef(0);
+
+      const flash = useCallback((text) => {
+        setNotice(text);
+        window.clearTimeout(timer.current);
+        timer.current = window.setTimeout(() => setNotice(''), 2600);
+      }, []);
 
       const load = useCallback(async () => {
+        const id = ++seq.current;
         setLoading(true);
-        setError('');
         try {
-          const params = new URLSearchParams();
-          if (query.trim()) params.set('query', query.trim());
-          if (kind) params.set('kind', kind);
-          if (project) params.set('project', project);
-          params.set('limit', '60');
-          const data = await api(`/entries?${params.toString()}`);
-          setItems(Array.isArray(data.items) ? data.items : []);
-          setTotal(Number(data.total ?? 0));
+          const data = await api('/analysis');
+          if (seq.current !== id) return;
+          setEntries(Array.isArray(data.knowledge?.entries) ? data.knowledge.entries : []);
+          setProjects((Array.isArray(data.projects) ? data.projects : []).filter((item) => item && item.name));
+          setError('');
+          try {
+            const dirs = await api('/project-dirs');
+            const map = dirs.dirs && typeof dirs.dirs === 'object' ? dirs.dirs : {};
+            const normalized = {};
+            for (const [name, value] of Object.entries(map)) {
+              const list = (Array.isArray(value) ? value : [value]).map((item) => String(item ?? '').trim()).filter(Boolean);
+              if (list.length) normalized[name] = list;
+            }
+            setProjectDirs({
+              dirs: normalized,
+              rows: Array.isArray(dirs.rows) ? dirs.rows : [],
+              candidates: Array.isArray(dirs.candidates) ? dirs.candidates : [],
+            });
+            setDirsDraft({ ...normalized });
+          } catch {
+            // 项目目录不可用不影响条目加载
+          }
         } catch (err) {
-          setError(err instanceof Error ? err.message : String(err));
+          if (seq.current !== id) return;
+          // 文件扫描不可用时退回 MCP 索引列表，但会明确提示可能不全。
+          try {
+            const data = await api('/entries?limit=100&sort=updated');
+            if (seq.current !== id) return;
+            setEntries((Array.isArray(data.items) ? data.items : []).map((item) => ({
+              path: String(item.path ?? '').replace(/^Knowledge\//, ''),
+              name: item.filename,
+              id: item.id,
+              title: item.title,
+              kind: item.kind,
+              projects: item.projects ?? [],
+              updated: item.updated,
+              created: item.created,
+              status: item.status,
+              tags: item.tags ?? [],
+              marks: item.kind_marks ?? [],
+              pinned: item.pinned,
+              excerpt: item.excerpt,
+              authors: item.authors,
+              year: item.year,
+              venue: item.venue,
+              doi: item.doi,
+              attachment: item.attachment,
+            })));
+            setError('文件扫描失败，已回退到索引列表（可能不是全量）');
+          } catch (inner) {
+            setError(friendlyError(inner));
+          }
         } finally {
-          setLoading(false);
+          if (seq.current === id) setLoading(false);
         }
-      }, [query, kind, project]);
+      }, []);
 
       useEffect(() => {
         load();
       }, [load]);
 
-      useEffect(() => {
-        api('/projects')
-          .then((data) => setProjects(Array.isArray(data.projects) ? data.projects : []))
-          .catch(() => setProjects([]));
-      }, []);
-
-      const openDetail = useCallback(async (id) => {
-        setDetail({ loading: true, entry: null, error: '' });
+      /** 项目视图里绑定/解绑目录：立即写回配置，不等设置页统一保存。 */
+      const saveProjectDirs = useCallback(async (name, next) => {
+        const merged = { ...dirsDraft };
+        if (next.length) merged[name] = next;
+        else delete merged[name];
+        setDirBusy(true);
         try {
-          const data = await api(`/entry?id=${encodeURIComponent(id)}`);
-          setDetail({ loading: false, entry: data.entry ?? null, error: '' });
-        } catch (err) {
-          setDetail({ loading: false, entry: null, error: err instanceof Error ? err.message : String(err) });
-        }
-      }, []);
-
-      const copy = useCallback(async (text, label) => {
-        try {
-          await navigator.clipboard.writeText(text);
-          setNotice(`${label}已复制`);
-        } catch {
-          setNotice('复制失败，请手动选择');
-        }
-        window.setTimeout(() => setNotice(''), 2200);
-      }, []);
-
-      const submitNew = useCallback(async () => {
-        setNotice('');
-        try {
-          const payload = {
-            kind: form.kind,
-            name: form.name.trim(),
-            category: form.kind === 'note' ? form.category : '',
-            project: form.project,
-            body: form.body,
-          };
-          if (!payload.name && !form.body.trim()) {
-            setNotice('至少填写名称');
-            return;
-          }
-          const data = await api('/capture', {
+          const data = await api('/settings/save', {
             method: 'POST',
             headers: { 'content-type': 'application/json' },
-            body: JSON.stringify(payload),
+            body: JSON.stringify({ projectDirs: merged }),
           });
-          if (!data.written) {
-            setNotice(data.error || data.hint || '未写入');
-            return;
-          }
-          setNotice(`已写入：${data.title || data.id}`);
-          setMode('list');
-          setForm({ kind: 'note', name: '', category: '方法', project: '', body: '' });
+          if (!data.saved) throw new Error(data.error || '保存失败');
+          setDirsDraft(merged);
+          flash(next.length ? `已绑定 ${next.length} 个目录` : '已解除绑定');
           await load();
         } catch (err) {
-          setNotice(err instanceof Error ? err.message : String(err));
+          flash(friendlyError(err));
+        } finally {
+          setDirBusy(false);
         }
-      }, [form, load]);
+      }, [dirsDraft, load, flash]);
+
+      /** 主面板里点项目：切回条目视图并按该项目筛选。 */
+      const focusProject = useCallback((item) => {
+        setProject(item?.name ?? '');
+        setView('entries');
+      }, []);
+
+      const openEntry = useCallback(async (entry) => {
+        setSelected(entry);
+        setAppendText('');
+        setBody({ loading: true, text: '', error: '' });
+        try {
+          const params = new URLSearchParams({ path: `Knowledge/${entry.path}` });
+          const data = await api(`/file?${params.toString()}`);
+          if (data.binary) {
+            setBody({ loading: false, text: '', error: '这是二进制文件，无法以 Markdown 预览' });
+            return;
+          }
+          setBody({ loading: false, text: stripFrontmatter(String(data.text ?? '')), error: '' });
+        } catch (err) {
+          setBody({ loading: false, text: '', error: friendlyError(err) });
+        }
+      }, []);
+
+      const copy = useCallback(async (text, label) => {        try {
+          await navigator.clipboard.writeText(text);
+          flash(`${label}已复制`);
+        } catch {
+          flash('复制失败，请手动选择');
+        }
+      }, [flash]);
 
       const submitAppend = useCallback(async () => {
-        if (!detail?.entry?.id || !appendText.trim()) return;
-        setNotice('');
+        if (!selected?.id || !appendText.trim()) return;
+        setBusy(true);
         try {
           const data = await api('/append', {
             method: 'POST',
             headers: { 'content-type': 'application/json' },
+            body: JSON.stringify({ kind: selected.kind, doc_id: selected.id, body: appendText.trim() }),
+          });
+          if (!data.written) throw new Error(data.error || '追加失败');
+          setAppendText('');
+          flash('已追加');
+          await openEntry(selected);
+        } catch (err) {
+          flash(friendlyError(err));
+        } finally {
+          setBusy(false);
+        }
+      }, [selected, appendText, openEntry, flash]);
+
+      const submitNew = useCallback(async () => {
+        setBusy(true);
+        try {
+          if (!form.name.trim() && !form.body.trim()) throw new Error('至少填写名称或正文');
+          const data = await api('/capture', {
+            method: 'POST',
+            headers: { 'content-type': 'application/json' },
             body: JSON.stringify({
-              kind: detail.entry.kind,
-              doc_id: detail.entry.id,
-              body: appendText.trim(),
+              kind: form.kind,
+              name: form.name.trim(),
+              category: form.kind === 'note' ? form.category : '',
+              project: form.project,
+              body: form.body,
             }),
           });
-          if (!data.written) {
-            setNotice(data.error || '追加失败');
-            return;
-          }
-          setAppendText('');
-          setNotice('已追加');
-          await openDetail(detail.entry.id);
+          if (!data.written) throw new Error(data.error || data.hint || '未写入');
+          flash(`已写入：${data.title || data.id}`);
+          setNewOpen(false);
+          setForm({ kind: 'note', name: '', category: '方法', project: '', body: '' });
+          await load();
         } catch (err) {
-          setNotice(err instanceof Error ? err.message : String(err));
+          flash(friendlyError(err));
+        } finally {
+          setBusy(false);
         }
-      }, [detail, appendText, openDetail]);
+      }, [form, load, flash]);
 
-      /* ---------------------------------------------------------------- 渲染 */
+      const needle = query.trim().toLowerCase();
+      // 项目清单：Projects 目录 + 已绑定 + 条目里出现过的，合并去重，新导入项目也能找到
+      const projectList = (() => {
+        const list = projects.slice();
+        const seen = new Set(list.map((item) => item.name));
+        for (const name of Object.keys(projectDirs.dirs ?? {})) {
+          if (name && !seen.has(name)) {
+            list.push({ name, path: '', files: 0, entries: 0 });
+            seen.add(name);
+          }
+        }
+        for (const entry of entries) {
+          for (const name of entry.projects ?? []) {
+            if (name && !seen.has(name)) {
+              list.push({ name, path: '', files: 0, entries: 0 });
+              seen.add(name);
+            }
+          }
+        }
+        return list;
+      })();
+      const dirStatusRows = Object.fromEntries((projectDirs.rows ?? []).map((row) => [row.name, row.dirs ?? []]));
 
-      if (detail) {
-        return h(DetailView, {
-          detail,
-          notice,
-          appendText,
-          setAppendText,
-          onSubmitAppend: submitAppend,
-          onCopy: copy,
-          onBack: () => setDetail(null),
-        });
-      }
-
-      if (mode === 'new') {
-        return h(NewForm, { form, setForm, projects, notice, onSubmit: submitNew, onCancel: () => setMode('list') });
-      }
-
-      return h(
-        'div',
-        { style: { display: 'flex', flexDirection: 'column', gap: 10, height: '100%', boxSizing: 'border-box', padding: '14px 14px 18px', color: T.text } },
-        h(
-          'div',
-          { style: { display: 'flex', alignItems: 'center', gap: 8 } },
-          h('strong', { style: { fontSize: 14 } }, '科研条目'),
-          h('span', { style: { fontSize: 12, color: T.dim } }, `${total} 条`),
-          h('span', { style: { flex: 1 } }),
-          h(
-            'button',
-            { type: 'button', onClick: () => setMode('new'), style: buttonStyle(true) },
-            '新建',
-          ),
-          h(
-            'button',
-            { type: 'button', onClick: load, style: buttonStyle(false), title: '刷新' },
-            loading ? '…' : '刷新',
-          ),
-        ),
-        h(
-          'div',
-          { style: { display: 'flex', gap: 6, flexWrap: 'wrap' } },
-          h('input', {
-            value: query,
-            onChange: (event) => setQuery(event.target.value),
-            onKeyDown: (event) => {
-              if (event.key === 'Enter') load();
-            },
-            placeholder: '搜索标题 / 正文…',
-            style: { ...inputStyle, flex: '1 1 140px', minWidth: 120 },
-          }),
-          h(
-            'select',
-            { value: kind, onChange: (event) => setKind(event.target.value), style: selectStyle },
-            h('option', { value: '' }, '全部类型'),
-            KIND_ORDER.map((value) => h('option', { key: value, value }, kindLabel(value))),
-          ),
-          h(
-            'select',
-            { value: project, onChange: (event) => setProject(event.target.value), style: selectStyle },
-            h('option', { value: '' }, '全部项目'),
-            projects.map((value) => h('option', { key: value, value }, value)),
-          ),
-        ),
-        error
-          ? h('div', { style: { color: '#e5484d', fontSize: 12 } }, `加载失败：${error}`)
-          : null,
-        notice
-          ? h('div', { style: { color: T.dim, fontSize: 12 } }, notice)
-          : null,
-        h(
-          'div',
-          { style: { flex: 1, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 8, paddingRight: 2 } },
-          items.length === 0
-            ? h('div', { style: { color: T.dim, fontSize: 12, padding: '18px 0' } }, loading ? '加载中…' : '没有匹配的条目')
-            : items.map((item) => h(EntryCard, { key: item.id, item, onOpen: openDetail, onCopy: copy })),
-        ),
+      const statusOptions = [...new Set(entries.map((entry) => entry.status).filter(Boolean))].sort();
+      const kindOptions = KIND_ORDER.filter((value) => entries.some((entry) => entry.kind === value));
+      const filtered = entries.filter((entry) => {
+        if (kind && entry.kind !== kind) return false;
+        if (project && !(entry.projects ?? []).includes(project)) return false;
+        if (status && entry.status !== status) return false;
+        if (!needle) return true;
+        return `${entry.title ?? ''} ${entry.excerpt ?? ''} ${(entry.tags ?? []).join(' ')} ${(entry.projects ?? []).join(' ')}`
+          .toLowerCase()
+          .includes(needle);
+      });
+      const sorted = filtered.slice().sort(
+        sort === 'title'
+          ? (a, b) => String(a.title ?? a.name).localeCompare(String(b.title ?? b.name), 'zh-Hans-CN')
+          : sort === 'created'
+            ? (a, b) => String(b.created ?? '').localeCompare(String(a.created ?? ''))
+            : (a, b) => String(b.updated ?? '').localeCompare(String(a.updated ?? '')),
       );
-    }
 
-    /* -------------------------------------------------------------- 子组件 */
-
-    function EntryCard(props) {
-      const { item, onOpen, onCopy } = props;
-      const marks = Array.isArray(item.kind_marks) ? item.kind_marks : [];
       return h(
         'div',
-        {
-          onClick: () => onOpen(item.id),
-          style: {
-            border: T.border,
-            borderRadius: T.radius,
-            padding: '10px 12px',
-            cursor: 'pointer',
-            background: T.bg,
-            display: 'flex',
-            flexDirection: 'column',
-            gap: 5,
-          },
-        },
+        { className: 'erw-work' },
+        h('style', null, WORK_CSS),
+        // 主面板的分析视图复用右侧栏的图表组件，样式也要一起注入
+        h('style', null, DASH_CSS),
+        h('style', null, LIT_CSS),
+        h('style', null, UI_CSS),
         h(
           'div',
-          { style: { display: 'flex', alignItems: 'center', gap: 6 } },
-          h(Badge, { text: kindLabel(item.kind), tone: 'kind' }),
-          marks.slice(0, 2).map((mark) => h(Badge, { key: mark, text: mark, tone: 'mark' })),
-          h('span', { style: { flex: 1 } }),
-          h('span', { style: { fontSize: 11, color: T.dim } }, shortDate(item.updated)),
+          { className: 'erw-work-head' },
+          h('span', { className: 'erw-work-title' }, '科研条目'),
+          h('span', { className: 'erw-work-stat' }, loading ? '正在扫描…' : `${sorted.length} / ${entries.length} 条 · ${projectList.length} 个项目`),
+          h('span', { className: 'erw-work-spacer' }),
+          h('button', { type: 'button', className: 'erw-work-btn', 'data-primary': 'true', onClick: () => setNewOpen(true) }, '新建'),
+          h('button', { type: 'button', className: 'erw-work-btn', onClick: load, disabled: loading, title: '刷新' }, loading ? '…' : '刷新'),
         ),
-        h('div', { style: { fontSize: 13, fontWeight: 600, lineHeight: 1.35 } }, item.title || item.id),
+        error ? h('div', { className: 'erw-work-error' }, error) : null,
+        notice ? h('div', { className: 'erw-work-note' }, notice) : null,
+        newOpen
+          ? h(NewForm, { form, setForm, projects: projects.map((item) => item.name), notice, busy, onSubmit: submitNew, onCancel: () => setNewOpen(false) })
+          : null,
         h(
           'div',
-          { style: { fontSize: 11, color: T.dim, display: 'flex', gap: 8, flexWrap: 'wrap' } },
-          item.project ? h('span', null, item.project) : null,
-          item.status ? h('span', null, item.status) : null,
-        ),
-        item.excerpt
-          ? h(
-              'div',
+          { className: 'erw-work-body' },
+          h(
+            'div',
+            { className: 'erw-work-rail' },
+            [['analysis', '分析'], ['entries', '条目'], ['projects', '项目']].map(([value, label]) => h(
+              'button',
               {
-                style: {
-                  fontSize: 11.5,
-                  color: T.dim,
-                  lineHeight: 1.45,
-                  display: '-webkit-box',
-                  WebkitLineClamp: 2,
-                  WebkitBoxOrient: 'vertical',
-                  overflow: 'hidden',
-                },
+                key: value,
+                type: 'button',
+                role: 'tab',
+                'aria-selected': String(view === value),
+                className: 'erw-rail-item',
+                'data-active': String(view === value),
+                onClick: () => setView(value),
               },
-              item.excerpt,
-            )
-          : null,
-        h(
-          'div',
-          { style: { display: 'flex', gap: 6 } },
-          h(
-            'button',
-            {
-              type: 'button',
-              onClick: (event) => {
-                event.stopPropagation();
-                onCopy(item.id, '条目 id ');
-              },
-              style: buttonStyle(false),
-            },
-            '复制 id',
+              label,
+            )),
           ),
           h(
-            'button',
-            {
-              type: 'button',
-              onClick: (event) => {
-                event.stopPropagation();
-                onOpen(item.id);
-              },
-              style: buttonStyle(false),
-            },
-            '打开',
+            'div',
+            { className: 'erw-work-main' },
+            view === 'analysis'
+              ? h(WorkAnalysis, { entries, projects, onOpenEntry: openEntry, onOpenProject: focusProject })
+              : view === 'projects'
+                ? h(WorkProjects, {
+                    projects: projectList,
+                    entries,
+                    onOpenProject: focusProject,
+                    dirs: projectDirs.dirs ?? {},
+                    statusRows: dirStatusRows,
+                    candidates: projectDirs.candidates ?? [],
+                    busy: dirBusy,
+                    onSaveDirs: saveProjectDirs,
+                  })
+                : h(
+                    'div',
+                    { className: 'erw-work-entries' },
+                    h(
+                      'div',
+                      { className: 'erw-work-filters' },
+                      h('input', {
+                        className: 'erw-work-input',
+                        type: 'search',
+                        value: query,
+                        placeholder: '搜索标题 / 摘要 / 标签 / 项目…',
+                        'aria-label': '搜索条目',
+                        style: { flex: '1 1 220px', minWidth: 160 },
+                        onChange: (event) => setQuery(event.target.value),
+                      }),
+                      h('button', { type: 'button', className: 'erw-work-chip', 'data-active': String(!kind), onClick: () => setKind('') }, '全部类型'),
+                      kindOptions.map((value) => h(
+                        'button',
+                        { key: value, type: 'button', className: 'erw-work-chip', 'data-active': String(kind === value), onClick: () => setKind(kind === value ? '' : value) },
+                        kindLabel(value),
+                      )),
+                      h(
+                        'select',
+                        { className: 'erw-work-select', value: project, 'aria-label': '按项目筛选', onChange: (event) => setProject(event.target.value) },
+                        h('option', { value: '' }, '全部项目'),
+                        projectList.map((item) => h('option', { key: item.name, value: item.name }, item.name)),
+                      ),
+                      statusOptions.length
+                        ? h(
+                            'select',
+                            { className: 'erw-work-select', value: status, 'aria-label': '按状态筛选', onChange: (event) => setStatus(event.target.value) },
+                            h('option', { value: '' }, '全部状态'),
+                            statusOptions.map((value) => h('option', { key: value, value }, value)),
+                          )
+                        : null,
+                      h(
+                        'select',
+                        { className: 'erw-work-select', value: sort, 'aria-label': '排序', onChange: (event) => setSort(event.target.value) },
+                        h('option', { value: 'updated' }, '最近更新'),
+                        h('option', { value: 'created' }, '最近创建'),
+                        h('option', { value: 'title' }, '按标题'),
+                      ),
+                    ),
+                    h(
+                      'div',
+                      { className: 'erw-work-layout' },
+                      h(
+                        'div',
+                        { className: 'erw-work-col' },
+                        h(
+                          'div',
+                          { className: 'erw-work-rows' },
+                          sorted.length
+                            ? sorted.slice(0, 400).map((entry) => h(WorkRow, {
+                                key: entry.path,
+                                entry,
+                                selected: selected?.path === entry.path,
+                                onOpen: openEntry,
+                              }))
+                            : h('div', { className: 'erw-work-empty' }, loading ? '正在读取…' : '没有匹配的条目'),
+                        ),
+                        sorted.length > 400
+                          ? h('div', { className: 'erw-work-note' }, `只显示前 400 条（共 ${sorted.length} 条），用搜索或筛选缩小范围`)
+                          : null,
+                      ),
+                      h(WorkDetail, {
+                        entry: selected,
+                        body,
+                        appendText,
+                        setAppendText,
+                        onSubmitAppend: submitAppend,
+                        onCopy: copy,
+                        notice,
+                        busy,
+                      }),
+                    ),
+                  ),
           ),
         ),
-      );
-    }
-
-    function DetailView(props) {
-      const { detail, notice, appendText, setAppendText, onSubmitAppend, onCopy, onBack } = props;
-      const entry = detail.entry;
-      const body = typeof entry?.body === 'string' ? entry.body : '';
-      return h(
-        'div',
-        { style: { display: 'flex', flexDirection: 'column', gap: 10, height: '100%', boxSizing: 'border-box', padding: '14px 14px 18px', color: T.text } },
-        h(
-          'div',
-          { style: { display: 'flex', alignItems: 'center', gap: 8 } },
-          h('button', { type: 'button', onClick: onBack, style: buttonStyle(false) }, '‹ 返回'),
-          h('span', { style: { flex: 1 } }),
-          entry
-            ? h('button', { type: 'button', onClick: () => onCopy(entry.id, '条目 id '), style: buttonStyle(false) }, '复制 id')
-            : null,
-          entry
-            ? h('button', { type: 'button', onClick: () => onCopy(body, '正文'), style: buttonStyle(false) }, '复制正文')
-            : null,
-        ),
-        detail.loading
-          ? h('div', { style: { color: T.dim, fontSize: 12 } }, '加载中…')
-          : detail.error
-            ? h('div', { style: { color: '#e5484d', fontSize: 12 } }, `加载失败：${detail.error}`)
-            : h(
-                'div',
-                { style: { flex: 1, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 8 } },
-                h('div', { style: { display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap' } },
-                  h(Badge, { text: kindLabel(entry?.kind), tone: 'kind' }),
-                  entry?.status ? h(Badge, { text: entry.status, tone: 'mark' }) : null,
-                  h('span', { style: { flex: 1 } }),
-                  h('span', { style: { fontSize: 11, color: T.dim } }, shortDate(entry?.updated)),
-                ),
-                h('div', { style: { fontSize: 14, fontWeight: 700, lineHeight: 1.4 } }, entry?.title || entry?.id),
-                h('div', { style: { fontSize: 11, color: T.dim } },
-                  [entry?.project, Array.isArray(entry?.tags) ? entry.tags.join(' · ') : ''].filter(Boolean).join('  |  ')),
-                h(
-                  'pre',
-                  {
-                    style: {
-                      margin: 0,
-                      padding: '10px 12px',
-                      border: T.border,
-                      borderRadius: T.radius,
-                      background: T.bg,
-                      whiteSpace: 'pre-wrap',
-                      wordBreak: 'break-word',
-                      fontSize: 12,
-                      lineHeight: 1.6,
-                      fontFamily: 'inherit',
-                      maxHeight: '46vh',
-                      overflowY: 'auto',
-                    },
-                  },
-                  body || '（正文为空）',
-                ),
-                h('textarea', {
-                  value: appendText,
-                  onChange: (event) => setAppendText(event.target.value),
-                  placeholder: '追加一段到这条目（Markdown），写入后立即生效…',
-                  rows: 3,
-                  style: { ...inputStyle, resize: 'vertical', width: '100%' },
-                }),
-                h(
-                  'div',
-                  { style: { display: 'flex', gap: 6, alignItems: 'center' } },
-                  h('button', { type: 'button', onClick: onSubmitAppend, style: buttonStyle(true) }, '追加到本条'),
-                  notice ? h('span', { style: { fontSize: 12, color: T.dim } }, notice) : null,
-                ),
-              ),
       );
     }
 
     function NewForm(props) {
-      const { form, setForm, projects, notice, onSubmit, onCancel } = props;
+      const { form, setForm, projects, notice, busy, onSubmit, onCancel } = props;
       const patch = (key) => (event) => setForm({ ...form, [key]: event.target.value });
       return h(
         'div',
-        { style: { display: 'flex', flexDirection: 'column', gap: 9, height: '100%', boxSizing: 'border-box', padding: '14px 14px 18px', color: T.text } },
-        h('div', { style: { display: 'flex', alignItems: 'center', gap: 8 } },
-          h('button', { type: 'button', onClick: onCancel, style: buttonStyle(false) }, '‹ 返回'),
-          h('strong', { style: { fontSize: 13 } }, '新建条目'),
+        { className: 'erw-work-detail', style: { flex: '0 0 auto' } },
+        h(
+          'div',
+          { className: 'erw-work-detail-head' },
+          h('span', { className: 'erw-work-detail-title', style: { fontSize: 13.5 } }, '新建条目'),
+          h('span', { className: 'erw-work-spacer' }),
+          h('button', { type: 'button', className: 'erw-work-btn', onClick: onCancel }, '取消'),
         ),
-        h('div', { style: { display: 'flex', gap: 6 } },
-          h('select', { value: form.kind, onChange: patch('kind'), style: { ...selectStyle, flex: 1 } },
+        h(
+          'div',
+          { className: 'erw-work-filters' },
+          h('select', { className: 'erw-work-select', value: form.kind, 'aria-label': '条目类型', onChange: patch('kind') },
             KIND_ORDER.map((value) => h('option', { key: value, value }, kindLabel(value)))),
           form.kind === 'note'
-            ? h('select', { value: form.category, onChange: patch('category'), style: { ...selectStyle, flex: 1 } },
+            ? h('select', { className: 'erw-work-select', value: form.category, 'aria-label': '类别', onChange: patch('category') },
                 CATEGORIES.map((value) => h('option', { key: value, value }, value)))
             : null,
+          h('select', { className: 'erw-work-select', value: form.project, 'aria-label': '项目', onChange: patch('project') },
+            h('option', { value: '' }, '不挂项目'),
+            projects.map((value) => h('option', { key: value, value }, value))),
         ),
-        h('input', { value: form.name, onChange: patch('name'), placeholder: '名称（不含前缀；note 会拼成 知识-方法-…）', style: inputStyle }),
-        h('select', { value: form.project, onChange: patch('project'), style: selectStyle },
-          h('option', { value: '' }, '不挂项目'),
-          projects.map((value) => h('option', { key: value, value }, value)),
-        ),
-        h('textarea', {
-          value: form.body,
-          onChange: patch('body'),
-          placeholder: '正文（Markdown，可留空后补）',
-          rows: 8,
-          style: { ...inputStyle, resize: 'vertical', flex: 1, minHeight: 120, fontFamily: 'inherit' },
+        h('input', {
+          className: 'erw-work-input',
+          value: form.name,
+          placeholder: '名称（不含前缀；note 会拼成 知识-方法-…）',
+          'aria-label': '名称',
+          onChange: patch('name'),
         }),
-        h('div', { style: { display: 'flex', gap: 6, alignItems: 'center' } },
-          h('button', { type: 'button', onClick: onSubmit, style: buttonStyle(true) }, '写入工作台'),
-          notice ? h('span', { style: { fontSize: 12, color: T.dim, wordBreak: 'break-all' } }, notice) : null,
+        h('textarea', {
+          className: 'erw-work-input',
+          value: form.body,
+          placeholder: '正文（Markdown，可留空后补）',
+          rows: 6,
+          onChange: patch('body'),
+          style: { resize: 'vertical', fontFamily: 'inherit' },
+        }),
+        h(
+          'div',
+          { className: 'erw-work-actions' },
+          h('button', { type: 'button', className: 'erw-work-btn', 'data-primary': 'true', onClick: onSubmit, disabled: busy }, busy ? '写入中…' : '写入工作台'),
+          notice ? h('span', { className: 'erw-work-note', style: { wordBreak: 'break-all' } }, notice) : null,
         ),
       );
     }
