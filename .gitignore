@@ -1,0 +1,10 @@
+# 发布到公共仓库时忽略的本地文件
+node_modules/
+.scratch/
+*.log
+.DS_Store
+Thumbs.db
+
+# 编辑器/工具
+.vscode/
+.idea/

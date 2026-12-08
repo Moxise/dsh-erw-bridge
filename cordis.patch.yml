@@ -1,0 +1,22 @@
+# dsh-erw-bridge —— DSH × 工程科研工作台桥接插件
+#
+# 复用 profile 里已经配好的 @deepseek-ai/dsh-mcp-client（serverName 必须
+# 与下面 mcpServer 一致）；本插件不新建 MCP 连接，只做编排。
+- insert:
+    - id: erw-bridge
+      name: '@local/dsh-erw-bridge'
+      config:
+        # 工作台内容根（含 Workspace/ 与 Projects/ 的目录）。
+        # 留空 = 首次启动后在右侧栏「科研工作台 → 齿轮」里选择；
+        # 也可以直接填绝对路径，或用 C:/... 形式（Windows 反斜杠需转义）。
+        workspaceRoot: ''
+        # 必须与 cordis.patch.yml 里 mcp-client 的 serverName 一致
+        mcpServer: engineering-research-workbench
+        # 新条目默认项目；留空则每次必须显式指定，绝不自动猜
+        defaultProject: ''
+        # off | suggest | on —— 默认只建议，不自动写盘
+        autoCapture: suggest
+        # 约束缓存有效期（小时）
+        constraintsTtlHours: 24
+        # 单条正文上限（字符），超出截断并提示
+        maxBodyChars: 20000

@@ -1,0 +1,50 @@
+{
+  "name": "@local/dsh-erw-bridge",
+  "version": "0.15.0",
+  "private": true,
+  "description": "DeepSeek Harness <-> 工程科研工作台 桥接：把会话与文件按工作台规范写成知识条目，并在右侧栏提供科研概览",
+  "license": "MIT",
+  "author": "Moxise",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Moxise/dsh-erw-bridge.git"
+  },
+  "homepage": "https://github.com/Moxise/dsh-erw-bridge#readme",
+  "bugs": {
+    "url": "https://github.com/Moxise/dsh-erw-bridge/issues"
+  },
+  "keywords": [
+    "deepseek-harness",
+    "dsh-plugin",
+    "research-workbench",
+    "knowledge-base",
+    "mcp"
+  ],
+  "type": "module",
+  "main": "index.js",
+  "exports": {
+    ".": "./index.js",
+    "./client": "./client.js",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg"
+  },
+  "files": [
+    "index.js",
+    "client.js",
+    "tools/pdf_text.py",
+    "cordis.patch.yml",
+    "locale/*.json",
+    "docs",
+    "icon.svg",
+    "README.md"
+  ],
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "immediately": true
+    }
+  }
+}
