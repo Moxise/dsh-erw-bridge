@@ -17,7 +17,7 @@ window.__ModuleLoader__.load({
 
     const API = '/dsh-erw-bridge/api/v1';
     /** 客户端版本：改 client.js 后必须重启 DSH（刷新页面不会重读文件），这里用于确认是否加载了新代码。 */
-    const CLIENT_VERSION = '0.27.1';
+    const CLIENT_VERSION = '0.28.0';
     const PANEL_ID = 'erw-knowledge';
     /** 右侧栏 tab 类型：kind 决定 openTab 的目标，id 决定 body 的注册键。 */
     const RIGHT_KIND = 'erw-overview';
@@ -1123,6 +1123,7 @@ select.erw-select:focus, textarea.erw-work-input:focus, textarea.erw-textarea:fo
         h('style', null, DASH_CSS),
         h('style', null, LIT_CSS),
         h('style', null, UI_CSS),
+        h('style', null, MD_CSS),
         h(
           'div',
           { className: 'erw-head' },
@@ -1493,7 +1494,7 @@ select.erw-select:focus, textarea.erw-work-input:focus, textarea.erw-textarea:fo
 .erw-ctl { display: flex; flex-direction: column; gap: 6px; padding: 7px 8px; border: 1px solid var(--dsw-alias-border-l2); border-radius: 9px; background: var(--dsw-alias-bg-layer-1); }
 .erw-ctl-row { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; row-gap: 6px; }
 .erw-ctl-label { flex: 0 0 auto; font-size: 10.5px; letter-spacing: .02em; color: var(--dsw-alias-label-secondary); margin-right: 3px; }
-.erw-ctl-select { flex: 0 0 auto; width: auto; max-width: 46%; padding: 3px 6px; font-size: 11px; }
+.erw-ctl-select { flex: 0 0 auto; width: auto; max-width: 46%; padding: 3px 24px 3px 6px; font-size: 11px; }
 .erw-ctl-search { flex: 1; min-width: 90px; padding: 3px 7px; font-size: 11px; }
 .erw-chip-active, .erw-chip-active:hover { color: #2563eb; background: rgba(59,130,246,.12); border-color: rgba(59,130,246,.35); }
 .erw-seg { display: inline-flex; border: 1px solid var(--dsw-alias-border-l2); border-radius: 8px; overflow: hidden; }
@@ -3282,6 +3283,41 @@ select.erw-select:focus, textarea.erw-work-input:focus, textarea.erw-textarea:fo
 
     /* ------------------------------------------------------------ 主面板工作台 */
 
+    /** Markdown 正文与公式排版：左右两个面板都要用，单独成表，避免只给一个面板注入。 */
+    const MD_CSS = `
+.erw-md { flex: 1; min-height: 0; overflow-y: auto; font-size: 12.5px; line-height: 1.72; }
+.erw-md h1, .erw-md h2, .erw-md h3, .erw-md h4 { margin: 12px 0 5px; line-height: 1.35; }
+.erw-md h1 { font-size: 16px; }
+.erw-md h2 { font-size: 14.5px; }
+.erw-md h3 { font-size: 13.5px; }
+.erw-md h4 { font-size: 12.5px; }
+.erw-md p { margin: 6px 0; }
+.erw-md ul, .erw-md ol { margin: 6px 0; padding-left: 20px; }
+.erw-md li { margin: 2px 0; }
+.erw-md code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 11.5px; padding: 1px 4px; border-radius: 4px; background: var(--dsw-alias-bg-layer-2, rgba(127,127,127,.14)); }
+.erw-md pre { margin: 8px 0; padding: 9px 11px; border-radius: 8px; background: var(--dsw-alias-bg-layer-2, rgba(127,127,127,.12)); overflow-x: auto; }
+.erw-md pre code { padding: 0; background: transparent; font-size: 11.5px; line-height: 1.6; }
+.erw-md blockquote { margin: 8px 0; padding: 4px 10px; border-left: 3px solid var(--dsw-alias-border-l2); color: var(--dsw-alias-label-secondary); }
+.erw-md table { border-collapse: collapse !important; margin: 8px 0; font-size: 11.5px; }
+.erw-md table th, .erw-md table td { border: 1px solid var(--dsw-alias-border-l2, rgba(127,127,127,.45)) !important; padding: 4px 8px; text-align: left; }
+.erw-md th { background: var(--dsw-alias-bg-layer-2, rgba(127,127,127,.12)); }
+.erw-md a { color: var(--dsw-alias-brand-primary); text-decoration: none; }
+.erw-md a:hover { text-decoration: underline; }
+.erw-md hr { border: none; border-top: 1px solid var(--dsw-alias-border-l2); margin: 10px 0; }
+.erw-tex { font-family: "Cambria Math", "Latin Modern Math", "Times New Roman", serif; font-size: 1.05em; line-height: 1.5; }
+.erw-tex-block { display: block; margin: 8px 0; padding: 8px 10px; overflow-x: auto; text-align: center; background: var(--dsw-alias-bg-layer-2, rgba(127,127,127,.08)); border-radius: 8px; }
+.erw-tex-frac { display: inline-flex; flex-direction: column; vertical-align: middle; text-align: center; margin: 0 2px; line-height: 1.15; }
+.erw-tex-num { padding: 0 3px; border-bottom: 1px solid currentColor; }
+.erw-tex-den { padding: 0 3px; }
+.erw-tex-sup { font-size: .72em; vertical-align: super; }
+.erw-tex-sub { font-size: .72em; vertical-align: sub; }
+.erw-tex-sqrt { display: inline-flex; align-items: stretch; }
+.erw-tex-radical { margin-right: 1px; }
+.erw-tex-radicand { border-top: 1px solid currentColor; padding: 0 2px; }
+.erw-tex-accent { position: relative; }
+.erw-tex-mark { position: absolute; left: 50%; top: -.62em; transform: translateX(-50%); font-size: .8em; }
+`;
+
     const WORK_CSS = `
 .erw-work { display: flex; flex-direction: column; gap: 10px; height: 100%; box-sizing: border-box; padding: 14px 16px 16px; color: var(--dsw-alias-label-primary); font-size: 12px; }
 .erw-work-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
@@ -3326,37 +3362,6 @@ select.erw-select:focus, textarea.erw-work-input:focus, textarea.erw-textarea:fo
 .erw-work-error { font-size: 11.5px; color: var(--dsw-alias-state-error-primary); }
 .erw-work-empty { flex: 1; display: flex; align-items: center; justify-content: center; font-size: 12px; color: var(--dsw-alias-label-secondary); }
 .erw-work-append { display: flex; flex-direction: column; gap: 5px; border-top: 1px solid var(--dsw-alias-border-l2); padding-top: 8px; }
-.erw-md { flex: 1; min-height: 0; overflow-y: auto; font-size: 12.5px; line-height: 1.72; }
-.erw-md h1, .erw-md h2, .erw-md h3, .erw-md h4 { margin: 12px 0 5px; line-height: 1.35; }
-.erw-md h1 { font-size: 16px; }
-.erw-md h2 { font-size: 14.5px; }
-.erw-md h3 { font-size: 13.5px; }
-.erw-md h4 { font-size: 12.5px; }
-.erw-md p { margin: 6px 0; }
-.erw-md ul, .erw-md ol { margin: 6px 0; padding-left: 20px; }
-.erw-md li { margin: 2px 0; }
-.erw-md code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 11.5px; padding: 1px 4px; border-radius: 4px; background: var(--dsw-alias-bg-layer-2, rgba(127,127,127,.14)); }
-.erw-md pre { margin: 8px 0; padding: 9px 11px; border-radius: 8px; background: var(--dsw-alias-bg-layer-2, rgba(127,127,127,.12)); overflow-x: auto; }
-.erw-md pre code { padding: 0; background: transparent; font-size: 11.5px; line-height: 1.6; }
-.erw-md blockquote { margin: 8px 0; padding: 4px 10px; border-left: 3px solid var(--dsw-alias-border-l2); color: var(--dsw-alias-label-secondary); }
-.erw-md table { border-collapse: collapse !important; margin: 8px 0; font-size: 11.5px; }
-.erw-md table th, .erw-md table td { border: 1px solid var(--dsw-alias-border-l2, rgba(127,127,127,.45)) !important; padding: 4px 8px; text-align: left; }
-.erw-tex { font-family: "Cambria Math", "Latin Modern Math", "Times New Roman", serif; font-size: 1.05em; line-height: 1.5; }
-.erw-tex-block { display: block; margin: 8px 0; padding: 8px 10px; overflow-x: auto; text-align: center; background: var(--dsw-alias-bg-layer-2, rgba(127,127,127,.08)); border-radius: 8px; }
-.erw-tex-frac { display: inline-flex; flex-direction: column; vertical-align: middle; text-align: center; margin: 0 2px; line-height: 1.15; }
-.erw-tex-num { padding: 0 3px; border-bottom: 1px solid currentColor; }
-.erw-tex-den { padding: 0 3px; }
-.erw-tex-sup { font-size: .72em; vertical-align: super; }
-.erw-tex-sub { font-size: .72em; vertical-align: sub; }
-.erw-tex-sqrt { display: inline-flex; align-items: stretch; }
-.erw-tex-radical { margin-right: 1px; }
-.erw-tex-radicand { border-top: 1px solid currentColor; padding: 0 2px; }
-.erw-tex-accent { position: relative; }
-.erw-tex-mark { position: absolute; left: 50%; top: -.62em; transform: translateX(-50%); font-size: .8em; }
-.erw-md th { background: var(--dsw-alias-bg-layer-2, rgba(127,127,127,.12)); }
-.erw-md a { color: var(--dsw-alias-brand-primary); text-decoration: none; }
-.erw-md a:hover { text-decoration: underline; }
-.erw-md hr { border: none; border-top: 1px solid var(--dsw-alias-border-l2); margin: 10px 0; }
 .erw-work-body { flex: 1; min-height: 0; display: grid; grid-template-columns: 104px minmax(0, 1fr); gap: 12px; }
 .erw-work-rail { display: flex; flex-direction: column; gap: 2px; padding-right: 8px; border-right: 1px solid var(--dsw-alias-border-l2); }
 .erw-work-main { min-width: 0; min-height: 0; display: flex; flex-direction: column; gap: 8px; }
@@ -4645,6 +4650,7 @@ select.erw-select:focus, textarea.erw-work-input:focus, textarea.erw-textarea:fo
         h('style', null, DASH_CSS),
         h('style', null, LIT_CSS),
         h('style', null, UI_CSS),
+        h('style', null, MD_CSS),
         h(
           'div',
           { className: 'erw-work-head' },
