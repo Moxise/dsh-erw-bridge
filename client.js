@@ -17,7 +17,7 @@ window.__ModuleLoader__.load({
 
     const API = '/dsh-erw-bridge/api/v1';
     /** 客户端版本：改 client.js 后必须重启 DSH（刷新页面不会重读文件），这里用于确认是否加载了新代码。 */
-    const CLIENT_VERSION = '0.38.0';
+    const CLIENT_VERSION = '0.39.0';
     const PANEL_ID = 'erw-knowledge';
     /** 右侧栏 tab 类型：kind 决定 openTab 的目标，id 决定 body 的注册键。 */
     const RIGHT_KIND = 'erw-overview';
@@ -1731,8 +1731,8 @@ select.erw-select:focus, textarea.erw-work-input:focus, textarea.erw-textarea:fo
 .erw-pill-project { display: inline-block; max-width: 150px; overflow: hidden; text-overflow: ellipsis; vertical-align: middle; }
 .erw-tag { font-size: 10px; padding: 1px 6px; border-radius: 4px; background: var(--dsw-alias-bg-layer-2, rgba(127,127,127,.14)); color: var(--dsw-alias-label-secondary); white-space: nowrap; max-width: 120px; overflow: hidden; text-overflow: ellipsis; }
 .erw-heat-wrap { display: flex; align-items: flex-end; justify-content: space-between; gap: 8px; flex: 1; min-height: 0; }
-.erw-heat { display: grid; grid-template-rows: repeat(7, 10px); grid-auto-flow: column; grid-auto-columns: 10px; gap: 2px; }
-.erw-heat-cell { width: 10px; height: 10px; border-radius: 2px; background: var(--dsw-alias-bg-layer-2, rgba(127,127,127,.16)); }
+.erw-heat { display: grid; grid-template-rows: repeat(7, 12px); grid-auto-flow: column; grid-auto-columns: 12px; gap: 3px; }
+.erw-heat-cell { width: 12px; height: 12px; border-radius: 3px; background: var(--dsw-alias-bg-layer-2, rgba(127,127,127,.16)); box-shadow: inset 0 0 0 1px rgba(127,127,127,.14); }
 .erw-heat-cell[data-level="1"] { background: rgba(59,130,246,.38); }
 .erw-heat-cell[data-level="2"] { background: rgba(59,130,246,.66); }
 .erw-heat-cell[data-level="3"] { background: rgba(59,130,246,.95); }
@@ -1875,12 +1875,32 @@ select.erw-select:focus, textarea.erw-work-input:focus, textarea.erw-textarea:fo
           { className: 'erw-bar-axis' },
           data.map((item, index) => {
             if (index % step !== 0) return h('span', { key: item.key });
-            const month = item.key.slice(5);
-            const label = month === '01' ? `${item.key.slice(2, 4)}/01` : `${Number(month)}月`;
-            return h('span', { key: item.key }, label);
+            return h('span', { key: item.key }, barLabel(item.key));
           }),
         ),
       );
+    }
+
+    /**
+     * 柱状图轴标签。
+     * 月份数据 key 为 `YYYY-MM`，周数据 key 为 `YYYY-MM-DD`，
+     * 两者共用 MonthBars，必须按段数区分，否则形如 `12-08` 会被 Number() 成 NaN。
+     */
+    function barLabel(key) {
+      const raw = String(key ?? '');
+      const parts = raw.split('-');
+      if (parts.length >= 3) {
+        const month = Number(parts[1]);
+        const day = Number(parts[2]);
+        if (Number.isFinite(month) && Number.isFinite(day)) return `${month}/${day}`;
+        return raw;
+      }
+      if (parts.length === 2) {
+        const month = Number(parts[1]);
+        if (!Number.isFinite(month)) return raw;
+        return month === 1 ? `${parts[0].slice(2)}/01` : `${month}月`;
+      }
+      return raw;
     }
 
     /** 横向条形：项目规模（按类型堆叠）与标签排行共用。 */
