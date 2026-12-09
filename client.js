@@ -17,7 +17,7 @@ window.__ModuleLoader__.load({
 
     const API = '/dsh-erw-bridge/api/v1';
     /** 客户端版本：改 client.js 后必须重启 DSH（刷新页面不会重读文件），这里用于确认是否加载了新代码。 */
-    const CLIENT_VERSION = '0.35.2';
+    const CLIENT_VERSION = '0.35.3';
     const PANEL_ID = 'erw-knowledge';
     /** 右侧栏 tab 类型：kind 决定 openTab 的目标，id 决定 body 的注册键。 */
     const RIGHT_KIND = 'erw-overview';
@@ -234,6 +234,25 @@ select.erw-select:focus, textarea.erw-work-input:focus, textarea.erw-textarea:fo
 .erw-panel-card, .erw-work-project, .erw-work-card, .erw-entry, .erw-pcard, .erw-dir-editor, .erw-lit-card, .erw-layer {
   border-radius: var(--erw-radius-lg);
 }
+
+/* 条目行内的引用按钮：与 .erw-pill 同规格的胶囊，默认淡显，悬停转品牌色 */
+.erw-at-btn {
+  flex: 0 0 auto;
+  font: inherit;
+  font-size: 10px;
+  line-height: 14px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  border: 1px solid var(--dsw-alias-border-l2);
+  background: transparent;
+  color: var(--dsw-alias-label-secondary);
+  cursor: pointer;
+  opacity: .7;
+  transition: opacity .12s, color .12s, border-color .12s, background .12s;
+}
+.erw-work-card:hover .erw-at-btn,
+.erw-entry:hover .erw-at-btn { opacity: 1; color: var(--dsw-alias-brand-primary); border-color: var(--dsw-alias-brand-primary); }
+.erw-at-btn:hover { background: var(--dsw-alias-brand-primary, #3b82f6); color: #fff; border-color: transparent; }
 `;
 
     const PANEL_CSS = `
@@ -1589,16 +1608,16 @@ select.erw-select:focus, textarea.erw-work-input:focus, textarea.erw-textarea:fo
 .erw-heat-cell[data-level="3"] { background: rgba(59,130,246,.95); }
 .erw-heat-cell[data-future="true"] { opacity: .35; }
 .erw-heat-legend { display: flex; align-items: center; gap: 3px; font-size: 9px; color: var(--dsw-alias-label-secondary); }
-.erw-entry { display: flex; flex-direction: column; gap: 4px; width: 100%; padding: 8px 9px; border: 1px solid var(--dsw-alias-border-l2); border-radius: 9px; background: var(--dsw-alias-bg-layer-1); color: var(--dsw-alias-label-primary); font: inherit; text-align: left; cursor: pointer; }
+.erw-entry { display: flex; flex-direction: column; gap: 4px; width: 100%; min-height: 132px; box-sizing: border-box; padding: 8px 9px; border: 1px solid var(--dsw-alias-border-l2); border-radius: 9px; background: var(--dsw-alias-bg-layer-1); color: var(--dsw-alias-label-primary); font: inherit; text-align: left; cursor: pointer; }
 .erw-entry:hover { border-color: var(--dsw-alias-brand-primary); background: var(--dsw-alias-interactive-bg-hover, var(--dsw-alias-bg-layer-2)); }
-.erw-entry-top { display: flex; align-items: center; gap: 5px; font-size: 10.5px; color: var(--dsw-alias-label-secondary); }
+.erw-entry-top { display: flex; align-items: center; gap: 5px; min-width: 0; font-size: 10.5px; color: var(--dsw-alias-label-secondary); }
 .erw-kind-dot { flex: 0 0 auto; width: 7px; height: 7px; border-radius: 2px; }
 .erw-entry-cat { padding: 0 5px; border-radius: 4px; border: 1px solid var(--dsw-alias-border-l2); }
-.erw-entry-date { flex: 0 0 auto; font-variant-numeric: tabular-nums; }
+.erw-entry-date { flex: 0 0 auto; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .erw-entry-title { font-size: 12.5px; font-weight: 600; line-height: 1.4; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .erw-entry-meta { font-size: 10.5px; color: var(--dsw-alias-label-secondary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .erw-entry-excerpt { font-size: 11px; line-height: 1.5; color: var(--dsw-alias-label-secondary); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-.erw-entry-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+.erw-entry-foot { display: flex; flex-wrap: nowrap; align-items: center; gap: 4px; overflow: hidden; }
 .erw-pcard { display: flex; flex-direction: column; gap: 5px; width: 100%; padding: 9px 10px; border: 1px solid var(--dsw-alias-border-l2); border-radius: 9px; background: var(--dsw-alias-bg-layer-1); color: var(--dsw-alias-label-primary); font: inherit; text-align: left; cursor: pointer; }
 .erw-pcard:hover { border-color: var(--dsw-alias-brand-primary); background: var(--dsw-alias-interactive-bg-hover, var(--dsw-alias-bg-layer-2)); }
 .erw-pcard-latest { display: flex; flex-direction: column; gap: 2px; font-size: 11px; color: var(--dsw-alias-label-secondary); }
@@ -1831,12 +1850,13 @@ select.erw-select:focus, textarea.erw-work-input:focus, textarea.erw-textarea:fo
             type: 'button',
             className: 'erw-at-btn',
             title: '插入引用到对话（与文件树的 @文件 相同）',
+            'aria-label': '插入引用到对话',
             onClick: (event) => {
               event.stopPropagation();
               if (onQuote) onQuote(entry);
               else quoteEntryToChat(entry);
             },
-          }, '@条目'),
+          }, '@'),
           h('span', { className: 'erw-entry-date' }, formatTime(entry.updated)),
         ),
         h('div', { className: 'erw-entry-title' }, main),
@@ -3395,30 +3415,13 @@ select.erw-select:focus, textarea.erw-work-input:focus, textarea.erw-textarea:fo
 .erw-work-layout { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(300px, 36%) 1fr; gap: 12px; }
 .erw-work-col { display: flex; flex-direction: column; min-height: 0; gap: 6px; }
 .erw-work-rows { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 6px; padding-right: 2px; }
-.erw-work-card { display: flex; flex-direction: column; gap: 4px; width: 100%; text-align: left; padding: 8px 10px; border: 1px solid var(--dsw-alias-border-l2); border-radius: 9px; background: var(--dsw-alias-bg-layer-1); color: var(--dsw-alias-label-primary); font: inherit; cursor: pointer; }
+.erw-work-card { display: flex; flex-direction: column; gap: 4px; width: 100%; min-height: 128px; box-sizing: border-box; text-align: left; padding: 8px 10px; border: 1px solid var(--dsw-alias-border-l2); border-radius: 9px; background: var(--dsw-alias-bg-layer-1); color: var(--dsw-alias-label-primary); font: inherit; cursor: pointer; }
 .erw-work-card:hover { border-color: var(--dsw-alias-brand-primary); }
 .erw-work-card[data-selected="true"] { border-color: var(--dsw-alias-brand-primary); background: var(--dsw-alias-interactive-bg-active, var(--dsw-alias-bg-layer-2)); }
-.erw-work-card-top { display: flex; align-items: center; gap: 5px; font-size: 10.5px; color: var(--dsw-alias-label-secondary); }
+.erw-work-card-top { display: flex; align-items: center; gap: 5px; min-width: 0; font-size: 10.5px; color: var(--dsw-alias-label-secondary); }
 .erw-work-card-title { font-size: 12.5px; font-weight: 600; line-height: 1.4; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .erw-work-card-excerpt { font-size: 11px; line-height: 1.5; color: var(--dsw-alias-label-secondary); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-.erw-work-card-meta { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; font-size: 10px; color: var(--dsw-alias-label-secondary); }
-/* 卡片行内引用按钮：默认淡显，悬停卡片时高亮，行为与文件树的「@文件」一致 */
-.erw-at-btn {
-  flex: 0 0 auto;
-  font: inherit;
-  font-size: 10px;
-  line-height: 16px;
-  padding: 0 7px;
-  border-radius: 999px;
-  border: 1px solid var(--dsw-alias-border-l2);
-  background: var(--dsw-alias-bg-layer-1);
-  color: var(--dsw-alias-label-secondary);
-  cursor: pointer;
-  opacity: .55;
-  transition: opacity .12s, color .12s, border-color .12s, background .12s;
-}
-.erw-work-card:hover .erw-at-btn { opacity: 1; color: var(--dsw-alias-brand-primary); border-color: var(--dsw-alias-brand-primary); }
-.erw-at-btn:hover { background: var(--dsw-alias-brand-primary, #3b82f6); color: #fff; border-color: transparent; }
+.erw-work-card-meta { display: flex; align-items: center; gap: 5px; flex-wrap: nowrap; overflow: hidden; font-size: 10px; color: var(--dsw-alias-label-secondary); }
 /* 主面板只注入 WORK_CSS，这几类在别处定义，这里补一份避免样式缺失 */
 .erw-kind-dot { flex: 0 0 auto; width: 7px; height: 7px; border-radius: 2px; }
 .erw-entry-cat { padding: 0 5px; border-radius: 4px; border: 1px solid var(--dsw-alias-border-l2); }
@@ -4613,12 +4616,13 @@ select.erw-select:focus, textarea.erw-work-input:focus, textarea.erw-textarea:fo
             type: 'button',
             className: 'erw-at-btn',
             title: '插入引用到对话（与文件树的 @文件 相同）',
+            'aria-label': '插入引用到对话',
             onClick: (event) => {
               event.stopPropagation();
               if (onQuote) onQuote(entry);
               else quoteEntryToChat(entry);
             },
-          }, '@条目'),
+          }, '@'),
           h('span', null, formatTime(entry.updated)),
         ),
         h('div', { className: 'erw-work-card-title' }, main),
