@@ -17,7 +17,7 @@ window.__ModuleLoader__.load({
 
     const API = '/dsh-erw-bridge/api/v1';
     /** 客户端版本：改 client.js 后必须重启 DSH（刷新页面不会重读文件），这里用于确认是否加载了新代码。 */
-    const CLIENT_VERSION = '0.32.0';
+    const CLIENT_VERSION = '0.33.0';
     const PANEL_ID = 'erw-knowledge';
     /** 右侧栏 tab 类型：kind 决定 openTab 的目标，id 决定 body 的注册键。 */
     const RIGHT_KIND = 'erw-overview';
@@ -3803,7 +3803,60 @@ select.erw-select:focus, textarea.erw-work-input:focus, textarea.erw-textarea:fo
       return blocks;
     }
 
-    /* ---------------------------------------------------------------- 对话引用 */
+    /* ---------------------------------------------------------------- 投入输入框 */
+
+    /**
+     * 把一段 Markdown 作为文件投递进对话输入框（DSH 原生附件通道）。
+     *
+     * 做法与用户手工粘贴 .md 文件一致：构造一个 File，派发 document 级 paste。
+     * ui-conversation 的 file-intake 会在 document 上接住剪贴板文件并加入草稿附件。
+     * 插件无法直接写入编辑器草稿（DSH 未开放该 API），这是最接近原生的一条通道。
+     *
+     * @param name - 附件显示名（自动补 .md）
+     * @param text - 文件内容
+     * @returns 是否成功派发
+     */
+    function sendFileToComposer(name, text) {
+      try {
+        const safe = String(name || '工作台条目')
+          .replace(/[\\/:*?"<>|]/g, '-')
+          .replace(/\s+/g, ' ')
+          .trim()
+          .slice(0, 80) || '工作台条目';
+        const fileName = /\.md$/i.test(safe) ? safe : `${safe}.md`;
+        const file = new File([String(text ?? '')], fileName, { type: 'text/markdown' });
+        const transfer = new DataTransfer();
+        transfer.items.add(file);
+        const event = new ClipboardEvent('paste', {
+          clipboardData: transfer,
+          bubbles: true,
+          cancelable: true,
+        });
+        document.dispatchEvent(event);
+        return true;
+      } catch {
+        return false;
+      }
+    }
+
+    /** 条目 → 投递进输入框；失败时回退为复制引用。 */
+    async function entryToComposer(entry, body, notify, copyFallback) {
+      if (!entry) return false;
+      const text = entryQuote(entry, body);
+      const name = entry.title || entry.name || entry.id || '工作台条目';
+      if (sendFileToComposer(name, text)) {
+        notify?.('已作为附件放入输入框，按回车即可发送');
+        return true;
+      }
+      if (copyFallback) {
+        await copyFallback(text);
+        notify?.('此 DSH 版本无法投递到输入框，已复制引用，请手动粘贴');
+      } else {
+        notify?.('此 DSH 版本无法投递到输入框');
+      }
+      return false;
+    }
+
 
     /** 把内容整理成一段可直接粘贴到对话的引用文本。 */
     function quoteBlock(head, fields, body, limit = 4000) {
@@ -4416,19 +4469,19 @@ select.erw-select:focus, textarea.erw-work-input:focus, textarea.erw-textarea:fo
           h('button', {
             type: 'button',
             className: 'erw-work-btn',
-            title: '读取正文并复制为对话引用',
+            title: '把该条目作为附件放入对话输入框',
             onClick: (event) => {
               event.stopPropagation();
               onQuote?.(entry);
             },
-          }, '加入对话'),
+          }, '插入对话'),
         ),
       );
     }
 
     /** 详情：元信息表格 + Markdown 正文 + 复制/追加。 */
     function WorkDetail(props) {
-      const { entry, body, appendText, setAppendText, onSubmitAppend, onCopy, notice, busy } = props;
+      const { entry, body, appendText, setAppendText, onSubmitAppend, onCopy, onInsert, notice, busy } = props;
       if (!entry) {
         return h('div', { className: 'erw-work-detail' },
           h('div', { className: 'erw-work-empty' }, '从左侧选一条条目查看正文'));
@@ -4463,7 +4516,7 @@ select.erw-select:focus, textarea.erw-work-input:focus, textarea.erw-textarea:fo
           entry.id ? h('button', { type: 'button', className: 'erw-work-btn', onClick: () => onCopy(entry.id, '条目 id ') }, '复制 id') : null,
           h('button', { type: 'button', className: 'erw-work-btn', onClick: () => onCopy(body.text ?? '', '正文') }, '复制正文'),
           h('button', { type: 'button', className: 'erw-work-btn', onClick: () => onCopy(`Knowledge/${entry.path}`, '路径') }, '复制路径'),
-          h('button', { type: 'button', className: 'erw-work-btn', onClick: () => onCopy(entryQuote(entry, body.text), '条目引用') }, '加入对话'),
+          h('button', { type: 'button', className: 'erw-work-btn', 'data-primary': 'true', onClick: () => onInsert?.(entry, body.text) }, '插入对话'),
           entry.attachment ? h('span', { className: 'erw-work-tag' }, '有 PDF 附件') : null,
           entry.pinned ? h('span', { className: 'erw-work-tag' }, '置顶') : null,
         ),
@@ -4655,7 +4708,7 @@ select.erw-select:focus, textarea.erw-work-input:focus, textarea.erw-textarea:fo
         }
       }, [flash]);
 
-      /** 列表卡片「加入对话」：先读正文，再连元信息一起复制成引用。 */
+      /** 列表卡片「插入对话」：先读正文，再作为附件投递进输入框。 */
       const quoteEntry = useCallback(async (entry) => {
         if (!entry) return;
         let text = '';
@@ -4665,8 +4718,13 @@ select.erw-select:focus, textarea.erw-work-input:focus, textarea.erw-textarea:fo
         } catch {
           text = '';
         }
-        await copy(entryQuote(entry, text), '条目引用');
-      }, [copy]);
+        await entryToComposer(entry, text, flash, (value) => copy(value, '条目引用'));
+      }, [copy, flash]);
+
+      /** 详情「插入对话」：正文已在内存里，直接投递。 */
+      const insertFromDetail = useCallback(async (entry, bodyText) => {
+        await entryToComposer(entry, bodyText ?? '', flash, (value) => copy(value, '条目引用'));
+      }, [copy, flash]);
 
       const submitAppend = useCallback(async () => {
         if (!selected?.id || !appendText.trim()) return;
@@ -4891,6 +4949,7 @@ select.erw-select:focus, textarea.erw-work-input:focus, textarea.erw-textarea:fo
                         setAppendText,
                         onSubmitAppend: submitAppend,
                         onCopy: copy,
+                        onInsert: insertFromDetail,
                         notice,
                         busy,
                       }),
