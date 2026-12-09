@@ -17,7 +17,7 @@ window.__ModuleLoader__.load({
 
     const API = '/dsh-erw-bridge/api/v1';
     /** 客户端版本：改 client.js 后必须重启 DSH（刷新页面不会重读文件），这里用于确认是否加载了新代码。 */
-    const CLIENT_VERSION = '0.47.1';
+    const CLIENT_VERSION = '0.48.0';
     const PANEL_ID = 'erw-knowledge';
     /** 侧栏悬浮卡点击后希望主面板打开的视图（面板挂载时消费一次）。 */
     let pendingView = '';
@@ -385,6 +385,10 @@ select.erw-select:focus, textarea.erw-work-input:focus, textarea.erw-textarea:fo
 }
 .erw-md-h:hover .erw-md-quote { opacity: 1; }
 .erw-md-quote:hover { color: var(--dsw-alias-brand-primary); border-color: var(--dsw-alias-brand-primary); }
+
+/* 逾期提示 */
+.erw-footer-more[data-overdue="true"],
+.erw-work-note[data-overdue="true"] { color: var(--dsw-alias-state-error-primary, #e5484d); }
 
 /* 「今日」视图 */
 .erw-today-list { display: flex; flex-direction: column; gap: 4px; }
@@ -2097,7 +2101,7 @@ select.erw-select:focus, textarea.erw-work-input:focus, textarea.erw-textarea:fo
           ]);
           const items = Array.isArray(todoData.items) ? todoData.items : [];
           // 今日计划 = 未完成且（今天到期 或 已逾期 或 没有日期）
-          setTodos(items.filter((item) => !item.done));
+          setTodos(items);
           const rows = Array.isArray(journalData.items) ? journalData.items : [];
           setJournals(rows.filter((row) => String(row.record_date ?? row.updated ?? '').slice(0, 10) === today));
         } catch (err) {
@@ -2162,6 +2166,7 @@ select.erw-select:focus, textarea.erw-work-input:focus, textarea.erw-textarea:fo
         }
       }, [load]);
 
+      const groups = splitTodos(todos, today);
       const overdueOf = (item) => Boolean(item.due) && String(item.due).slice(0, 10) < today;
 
       return h(
@@ -2218,8 +2223,8 @@ select.erw-select:focus, textarea.erw-work-input:focus, textarea.erw-textarea:fo
           ),
           notice ? h('div', { className: 'erw-work-note' }, notice) : null,
           error ? h('div', { className: 'erw-work-error' }, `加载失败：${error}`) : null,
-          todos.length
-            ? h('div', { className: 'erw-today-list' }, todos.map((item) => h(
+          groups.today.length
+            ? h('div', { className: 'erw-today-list' }, groups.today.map((item) => h(
                 'button',
                 {
                   key: item.id,
@@ -2233,7 +2238,10 @@ select.erw-select:focus, textarea.erw-work-input:focus, textarea.erw-textarea:fo
                 h('span', { className: 'erw-today-title' }, item.title || item.id),
                 item.due ? h('span', { className: 'erw-today-due', 'data-overdue': String(overdueOf(item)) }, String(item.due).slice(5, 10)) : null,
               )))
-            : h('div', { className: 'erw-work-note' }, loading ? '加载中…' : '今天没有待办，加一条试试'),
+            : h('div', { className: 'erw-work-note' }, loading ? '加载中…' : '今天没有到期的待办，加一条试试'),
+          groups.overdue.length
+            ? h('div', { className: 'erw-work-note', 'data-overdue': 'true' }, `另有 ${groups.overdue.length} 条逾期未完成（在「全部待办」里查看）`)
+            : null,
         ),
         h(
           'div',
@@ -2291,7 +2299,7 @@ select.erw-select:focus, textarea.erw-work-input:focus, textarea.erw-textarea:fo
         try {
           const data = await api('/todos');
           const items = Array.isArray(data.items) ? data.items : [];
-          setTodos(items.filter((item) => !item.done));
+          setTodos(items);
         } catch {
           setTodos([]);
         } finally {
@@ -2306,8 +2314,9 @@ select.erw-select:focus, textarea.erw-work-input:focus, textarea.erw-textarea:fo
         clientCtx?.layout?.selectPanel?.(PANEL_ID);
       }, []);
 
+      const groups = splitTodos(todos, today);
       const overdue = (item) => Boolean(item.due) && String(item.due).slice(0, 10) < today;
-      const shown = todos.slice(0, 3);
+      const shown = groups.today.slice(0, 3);
 
       return h(
         'div',
@@ -2328,7 +2337,7 @@ select.erw-select:focus, textarea.erw-work-input:focus, textarea.erw-textarea:fo
           'div',
           { className: 'erw-footer-head' },
           h('span', { className: 'erw-footer-title' }, '今日计划'),
-          h('span', { className: 'erw-footer-count', 'data-empty': String(todos.length === 0) }, loading ? '…' : String(todos.length)),
+          h('span', { className: 'erw-footer-count', 'data-empty': String(groups.today.length === 0) }, loading ? '…' : String(groups.today.length)),
           h('button', {
             type: 'button',
             className: 'erw-footer-quick-btn',
@@ -2379,8 +2388,11 @@ select.erw-select:focus, textarea.erw-work-input:focus, textarea.erw-textarea:fo
               item.due ? h('span', { className: 'erw-footer-due', 'data-overdue': String(overdue(item)) }, String(item.due).slice(5, 10)) : null,
             )))
           : h('div', { className: 'erw-footer-empty' }, loading ? '加载中…' : '今天没有待办'),
-        todos.length > shown.length
-          ? h('div', { className: 'erw-footer-more' }, `还有 ${todos.length - shown.length} 条`)
+        groups.today.length > shown.length
+          ? h('div', { className: 'erw-footer-more' }, `还有 ${groups.today.length - shown.length} 条今日待办`)
+          : null,
+        groups.overdue.length
+          ? h('div', { className: 'erw-footer-more', 'data-overdue': 'true' }, `另有 ${groups.overdue.length} 条逾期`)
           : null,
       );
     }
@@ -4707,6 +4719,26 @@ select.erw-select:focus, textarea.erw-work-input:focus, textarea.erw-textarea:fo
         ],
         stripLeadingHeading(body, title),
       );
+    }
+
+    /**
+     * 把未完成待办按日期分组。
+     * 「今日计划」只显示当天到期的（用户口径），逾期与未来各自计数，避免把旧任务混进来。
+     * @param items - 待办列表（含 done/due/priority）
+     * @param today - 当天日期 YYYY-MM-DD
+     * @returns { today, overdue, upcoming, open }
+     */
+    function splitTodos(items, today) {
+      const open = (Array.isArray(items) ? items : []).filter((item) => !item.done);
+      const dayOf = (item) => String(item?.due ?? '').slice(0, 10);
+      // 当天到期的，加上没有截止日期的（无约束任务视为当前待办）
+      const todayRows = open.filter((item) => dayOf(item) === '' || dayOf(item) === today);
+      const overdue = open.filter((item) => dayOf(item) !== '' && dayOf(item) < today);
+      const upcoming = open.filter((item) => dayOf(item) !== '' && dayOf(item) > today);
+      const weight = { 紧急: 0, 高: 1, 普通: 2, 低: 3 };
+      const rank = (item) => weight[item?.priority] ?? 2;
+      todayRows.sort((a, b) => String(a.due ?? '').localeCompare(String(b.due ?? '')) || rank(a) - rank(b));
+      return { today: todayRows, overdue, upcoming, open };
     }
 
     /**
