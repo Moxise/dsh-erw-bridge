@@ -17,7 +17,7 @@ window.__ModuleLoader__.load({
 
     const API = '/dsh-erw-bridge/api/v1';
     /** 客户端版本：改 client.js 后必须重启 DSH（刷新页面不会重读文件），这里用于确认是否加载了新代码。 */
-    const CLIENT_VERSION = '0.43.2';
+    const CLIENT_VERSION = '0.43.3';
     const PANEL_ID = 'erw-knowledge';
     /** 侧栏悬浮卡点击后希望主面板打开的视图（面板挂载时消费一次）。 */
     let pendingView = '';
@@ -2801,6 +2801,14 @@ select.erw-select:focus, textarea.erw-work-input:focus, textarea.erw-textarea:fo
               'div',
               { className: 'erw-work-note', title: sessionCwd },
               `当前会话工作区：${sessionCwd}　→　${projectOfCwd(sessionCwd, dirs) ? `已定位「${projectOfCwd(sessionCwd, dirs)}」` : '未匹配任何已绑定目录'}`,
+              projectOfCwd(sessionCwd, dirs)
+                ? h('button', {
+                    type: 'button',
+                    className: 'erw-chip',
+                    style: { marginLeft: 8 },
+                    onClick: () => onOpenProject({ name: projectOfCwd(sessionCwd, dirs) }),
+                  }, '打开该项目')
+                : null,
             )
           : null,
         projectRows.length
@@ -5146,6 +5154,14 @@ select.erw-select:focus, textarea.erw-work-input:focus, textarea.erw-textarea:fo
               'div',
               { className: 'erw-work-note', title: props.sessionCwd },
               `当前会话工作区：${props.sessionCwd}　→　${matched ? `已定位「${matched}」` : '未匹配任何已绑定目录'}`,
+              matched
+                ? h('button', {
+                    type: 'button',
+                    className: 'erw-chip',
+                    style: { marginLeft: 8 },
+                    onClick: () => props.onOpenProject?.({ name: matched }),
+                  }, '打开该项目')
+                : null,
             )
           : null,
         h(
@@ -5839,11 +5855,14 @@ select.erw-select:focus, textarea.erw-work-input:focus, textarea.erw-textarea:fo
     function ComposerBridge(props) {
       const sessionId = props?.session?.sessionId ?? null;
       useEffect(() => {
-        composerBridge = sessionId ? { sessionId } : null;
-        // 面板页占满主区域时输入框不渲染，桥会卸掉；把最近会话记下来供其回退。
-        if (sessionId) rememberLastSession(sessionId);
+        if (!sessionId) return undefined;
+        // 每次挂载发一个令牌：卸载时只清掉自己写的那份，
+        // 否则切换会话时"旧桥卸载 → 把新桥的记录也清了"。
+        const token = {};
+        composerBridge = { sessionId, token };
+        rememberLastSession(sessionId);
         return () => {
-          composerBridge = null;
+          if (composerBridge && composerBridge.token === token) composerBridge = null;
         };
       }, [sessionId]);
       return null;

@@ -79,7 +79,7 @@ plugin_manager install_bundle → target: /absolute/path/to/dsh-erw-bridge
 
 ### 方式三：下载安装包（无需 git）
 
-从 [Releases](https://github.com/Moxise/dsh-erw-bridge/releases/latest) 下载 `dsh-erw-bridge-0.43.2.zip`，解压到任意目录，然后按方式二从该目录安装。
+从 [Releases](https://github.com/Moxise/dsh-erw-bridge/releases/latest) 下载 `dsh-erw-bridge-0.43.3.zip`，解压到任意目录，然后按方式二从该目录安装。
 
 安装完成后**重启 DSH**，新会话生效。
 
