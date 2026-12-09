@@ -17,7 +17,7 @@ window.__ModuleLoader__.load({
 
     const API = '/dsh-erw-bridge/api/v1';
     /** 客户端版本：改 client.js 后必须重启 DSH（刷新页面不会重读文件），这里用于确认是否加载了新代码。 */
-    const CLIENT_VERSION = '0.43.1';
+    const CLIENT_VERSION = '0.43.2';
     const PANEL_ID = 'erw-knowledge';
     /** 侧栏悬浮卡点击后希望主面板打开的视图（面板挂载时消费一次）。 */
     let pendingView = '';
@@ -5439,17 +5439,17 @@ select.erw-select:focus, textarea.erw-work-input:focus, textarea.erw-textarea:fo
       }, []);
 
       /**
-       * 会话工作区命中已绑定项目目录时，自动切到该项目的条目（每个工作区一次）。
-       * 会话列表是异步就绪的，首次读不到 cwd，所以短暂轮询而不是只试一次。
+       * 会话工作区命中已绑定项目目录时，自动切到该项目的条目。
+       * 面板是全局的（root scope），切换会话不会让它重新挂载，
+       * 所以这里持续轻量轮询：只有会话或工作区变化时才重新匹配。
        */
       const autoJumped = useRef('');
+      const lastSession = useRef('');
       const [sessionCwd, setSessionCwd] = useState('');
       useEffect(() => {
-        let tries = 0;
-        let stopped = false;
         const attempt = () => {
-          if (stopped) return true;
           const sessionId = composerBridge?.sessionId || readLastSession();
+          if (!sessionId) return;
           let cwd = '';
           try {
             const snapshot = clientCtx?.sessions?.list?.getSnapshot?.();
@@ -5457,25 +5457,19 @@ select.erw-select:focus, textarea.erw-work-input:focus, textarea.erw-textarea:fo
           } catch {
             cwd = '';
           }
-          if (!cwd) return false;
+          if (sessionId === lastSession.current && cwd === sessionCwd) return;
+          lastSession.current = sessionId;
           setSessionCwd(cwd);
-          if (autoJumped.current === cwd) return true;
+          if (!cwd || autoJumped.current === cwd) return;
           const name = projectOfCwd(cwd, projectDirs.dirs ?? {});
-          if (!name) return true;
+          if (!name) return;
           autoJumped.current = cwd;
           focusProject({ name });
-          return true;
         };
-        if (attempt()) return undefined;
-        const timer = window.setInterval(() => {
-          tries += 1;
-          if (attempt() || tries >= 20) window.clearInterval(timer);
-        }, 500);
-        return () => {
-          stopped = true;
-          window.clearInterval(timer);
-        };
-      }, [projectDirs.dirs, focusProject]);
+        attempt();
+        const timer = window.setInterval(attempt, 1200);
+        return () => window.clearInterval(timer);
+      }, [projectDirs.dirs, focusProject, sessionCwd]);
 
       const openEntry = useCallback(async (entry) => {
         setSelected(entry);
