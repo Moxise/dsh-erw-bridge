@@ -17,7 +17,7 @@ window.__ModuleLoader__.load({
 
     const API = '/dsh-erw-bridge/api/v1';
     /** 客户端版本：改 client.js 后必须重启 DSH（刷新页面不会重读文件），这里用于确认是否加载了新代码。 */
-    const CLIENT_VERSION = '0.35.0';
+    const CLIENT_VERSION = '0.35.2';
     const PANEL_ID = 'erw-knowledge';
     /** 右侧栏 tab 类型：kind 决定 openTab 的目标，id 决定 body 的注册键。 */
     const RIGHT_KIND = 'erw-overview';
@@ -2678,7 +2678,7 @@ select.erw-select:focus, textarea.erw-work-input:focus, textarea.erw-textarea:fo
     function findEntryByPath(analysis, path) {
       const target = String(path ?? '').replace(/\\/g, '/');
       for (const entry of analysis?.knowledge?.entries ?? []) {
-        const full = `Knowledge/${entry.path}`.replace(/\\/g, '/');
+        const full = docPath(entry);
         if (full === target || entry.path === target) return entry;
       }
       return null;
@@ -3976,7 +3976,45 @@ select.erw-select:focus, textarea.erw-work-input:focus, textarea.erw-textarea:fo
 
 
     /** 把内容整理成一段可直接粘贴到对话的引用文本。 */
-    function quoteBlock(head, fields, body, limit = 4000) {
+    /**
+     * 条目在工作区内的相对路径。
+     * 数据有两套来源：索引/HTTP 的 `path` 已带 `Knowledge/` 前缀，文件扫描出来的不带，
+     * 统一在这里归一，避免拼出 `Knowledge/Knowledge/…`。
+     */
+    function docPath(entry) {
+      const raw = String(entry?.path ?? entry?.filename ?? '')
+        .replace(/\\/g, '/')
+        .replace(/^\/+/, '');
+      if (!raw) return '';
+      return raw.startsWith('Knowledge/') ? raw : `Knowledge/${raw}`;
+    }
+
+    /** 正文首行若是与条目标题相同的 H1，去掉它（引用头已经写过标题）。 */
+    function stripLeadingHeading(body, title) {
+      const text = String(body ?? '');
+      const match = /^\s*#\s+(.+?)\s*\r?\n/.exec(text);
+      if (!match) return text;
+      const heading = match[1].trim();
+      const target = String(title ?? '').trim();
+      const same = target
+        && (heading === target || heading.endsWith(target) || target.endsWith(heading));
+      return same ? text.slice(match[0].length).replace(/^\s+/, '') : text;
+    }
+
+    /** 按上限截断，尽量在段落/换行处断开，避免把句子切一半。 */
+    function clipText(text, limit) {
+      const value = String(text ?? '');
+      if (value.length <= limit) return { text: value, clipped: false, total: value.length };
+      let cut = value.lastIndexOf('\n', limit);
+      if (cut < limit * 0.6) cut = limit;
+      return {
+        text: `${value.slice(0, cut).trimEnd()}\n\n（已截断，原文 ${value.length} 字）`,
+        clipped: true,
+        total: value.length,
+      };
+    }
+
+    function quoteBlock(head, fields, body, limit = 8000) {
       const lines = [head];
       for (const [label, value] of fields) {
         if (value !== undefined && value !== null && String(value).trim()) lines.push(`${label}：${value}`);
@@ -3984,7 +4022,7 @@ select.erw-select:focus, textarea.erw-work-input:focus, textarea.erw-textarea:fo
       const text = String(body ?? '').trim();
       if (text) {
         lines.push('');
-        lines.push(text.length > limit ? `${text.slice(0, limit)}\n\n（已截断，原文 ${text.length} 字）` : text);
+        lines.push(clipText(text, limit).text);
       }
       return lines.join('\n');
     }
@@ -3992,16 +4030,17 @@ select.erw-select:focus, textarea.erw-work-input:focus, textarea.erw-textarea:fo
     /** 条目 → 引用文本（元信息 + 正文）。 */
     function entryQuote(entry, body) {
       if (!entry) return '';
+      const title = entry.title || entry.name || entry.id || '';
       return quoteBlock(
-        `【知识条目】${entry.title || entry.name || entry.id || ''}`,
+        `【知识条目】${title}`,
         [
           ['id', entry.id],
-          ['路径', entry.path ? `Knowledge/${entry.path}` : ''],
+          ['路径', docPath(entry)],
           ['项目', (entry.projects ?? []).join(' / ')],
           ['状态', entry.status],
           ['更新', formatTime(entry.updated) || ''],
         ],
-        body,
+        stripLeadingHeading(body, title),
       );
     }
 
@@ -4629,7 +4668,7 @@ select.erw-select:focus, textarea.erw-work-input:focus, textarea.erw-textarea:fo
           { className: 'erw-work-actions' },
           entry.id ? h('button', { type: 'button', className: 'erw-work-btn', onClick: () => onCopy(entry.id, '条目 id ') }, '复制 id') : null,
           h('button', { type: 'button', className: 'erw-work-btn', onClick: () => onCopy(body.text ?? '', '正文') }, '复制正文'),
-          h('button', { type: 'button', className: 'erw-work-btn', onClick: () => onCopy(`Knowledge/${entry.path}`, '路径') }, '复制路径'),
+          h('button', { type: 'button', className: 'erw-work-btn', onClick: () => onCopy(docPath(entry), '路径') }, '复制路径'),
           h('button', { type: 'button', className: 'erw-work-btn', 'data-primary': 'true', onClick: () => onInsert?.(entry, body.text) }, '插入对话'),
           entry.attachment ? h('span', { className: 'erw-work-tag' }, '有 PDF 附件') : null,
           entry.pinned ? h('span', { className: 'erw-work-tag' }, '置顶') : null,
@@ -4810,7 +4849,7 @@ select.erw-select:focus, textarea.erw-work-input:focus, textarea.erw-textarea:fo
         setAppendText('');
         setBody({ loading: true, text: '', error: '' });
         try {
-          const params = new URLSearchParams({ path: `Knowledge/${entry.path}` });
+          const params = new URLSearchParams({ path: docPath(entry) });
           const data = await api(`/file?${params.toString()}`);
           if (data.binary) {
             setBody({ loading: false, text: '', error: '这是二进制文件，无法以 Markdown 预览' });
@@ -4835,7 +4874,7 @@ select.erw-select:focus, textarea.erw-work-input:focus, textarea.erw-textarea:fo
         if (!entry) return;
         let text = '';
         try {
-          const data = await api(`/file?path=${encodeURIComponent(`Knowledge/${entry.path}`)}`);
+          const data = await api(`/file?path=${encodeURIComponent(docPath(entry))}`);
           if (!data.binary) text = stripFrontmatter(String(data.text ?? ''));
         } catch {
           text = '';
