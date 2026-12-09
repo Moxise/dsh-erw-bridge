@@ -17,7 +17,7 @@ window.__ModuleLoader__.load({
 
     const API = '/dsh-erw-bridge/api/v1';
     /** 客户端版本：改 client.js 后必须重启 DSH（刷新页面不会重读文件），这里用于确认是否加载了新代码。 */
-    const CLIENT_VERSION = '0.39.0';
+    const CLIENT_VERSION = '0.40.0';
     const PANEL_ID = 'erw-knowledge';
     /** 右侧栏 tab 类型：kind 决定 openTab 的目标，id 决定 body 的注册键。 */
     const RIGHT_KIND = 'erw-overview';
@@ -328,6 +328,22 @@ select.erw-select:focus, textarea.erw-work-input:focus, textarea.erw-textarea:fo
 .erw-work-note { font-size: 11px; color: var(--dsw-alias-label-secondary); }
 .erw-work-error { font-size: 11.5px; color: var(--dsw-alias-state-error-primary); }
 .erw-work-empty { flex: 1; display: flex; align-items: center; justify-content: center; font-size: 12px; color: var(--dsw-alias-label-secondary); }
+/* 「今日」视图 */
+.erw-today-list { display: flex; flex-direction: column; gap: 4px; }
+.erw-today-item {
+  display: flex; align-items: center; gap: 8px; width: 100%;
+  padding: 5px 8px; border: 1px solid transparent; border-radius: 8px;
+  background: transparent; color: var(--dsw-alias-label-primary);
+  font: inherit; font-size: 12px; text-align: left; cursor: pointer;
+}
+.erw-today-item:hover { background: var(--dsw-alias-bg-layer-2, rgba(127,127,127,.12)); border-color: var(--dsw-alias-border-l2); }
+.erw-today-box { flex: 0 0 auto; width: 13px; height: 13px; border-radius: 4px; border: 1.5px solid var(--dsw-alias-border-l2, rgba(127,127,127,.45)); }
+.erw-today-box[data-done="true"] { background: var(--dsw-alias-brand-primary, #3b82f6); border-color: transparent; }
+.erw-today-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.erw-today-due { flex: 0 0 auto; font-size: 10.5px; color: var(--dsw-alias-label-secondary); font-variant-numeric: tabular-nums; }
+.erw-today-due[data-overdue="true"] { color: var(--dsw-alias-state-error-primary, #e5484d); }
+.erw-today-item[data-overdue="true"] .erw-today-title { color: var(--dsw-alias-state-error-primary, #e5484d); }
+
 `;
 
     const PANEL_CSS = `
@@ -1966,6 +1982,147 @@ select.erw-select:focus, textarea.erw-work-input:focus, textarea.erw-textarea:fo
       );
     }
 
+    /**
+     * 「今日」视图：今天到期与已逾期的待办 + 今天的研究日志，两侧面板共用。
+     * 数据来自 Host 的 /todos、/todo-create、/todo-update（内部走工作台 MCP 待办工具）。
+     */
+    function TodayView(props) {
+      const { onOpenEntry } = props;
+      const [todos, setTodos] = useState([]);
+      const [journals, setJournals] = useState([]);
+      const [loading, setLoading] = useState(true);
+      const [error, setError] = useState('');
+      const [title, setTitle] = useState('');
+      const [busy, setBusy] = useState(false);
+      const [notice, setNotice] = useState('');
+      const today = isoDate(new Date());
+
+      const load = useCallback(async () => {
+        setLoading(true);
+        setError('');
+        try {
+          const [todoData, journalData] = await Promise.all([
+            api('/todos'),
+            api(`/entries?kind=journal&limit=60`),
+          ]);
+          const items = Array.isArray(todoData.items) ? todoData.items : [];
+          // 今日计划 = 未完成且（今天到期 或 已逾期 或 没有日期）
+          setTodos(items.filter((item) => !item.done));
+          const rows = Array.isArray(journalData.items) ? journalData.items : [];
+          setJournals(rows.filter((row) => String(row.record_date ?? row.updated ?? '').slice(0, 10) === today));
+        } catch (err) {
+          setError(err instanceof Error ? err.message : String(err));
+        } finally {
+          setLoading(false);
+        }
+      }, [today]);
+
+      useEffect(() => { load(); }, [load]);
+
+      const submit = useCallback(async () => {
+        if (!title.trim()) return;
+        setBusy(true);
+        setNotice('');
+        try {
+          await api('/todo-create', {
+            method: 'POST',
+            headers: { 'content-type': 'application/json' },
+            body: JSON.stringify({ title: title.trim(), due: today }),
+          });
+          setTitle('');
+          setNotice('已加入今日待办');
+          await load();
+        } catch (err) {
+          setNotice(err instanceof Error ? err.message : String(err));
+        } finally {
+          setBusy(false);
+        }
+      }, [title, today, load]);
+
+      const toggle = useCallback(async (item) => {
+        setBusy(true);
+        setNotice('');
+        try {
+          await api('/todo-update', {
+            method: 'POST',
+            headers: { 'content-type': 'application/json' },
+            body: JSON.stringify({ todo_id: item.id, done: !item.done }),
+          });
+          await load();
+        } catch (err) {
+          setNotice(err instanceof Error ? err.message : String(err));
+        } finally {
+          setBusy(false);
+        }
+      }, [load]);
+
+      const overdueOf = (item) => Boolean(item.due) && String(item.due).slice(0, 10) < today;
+
+      return h(
+        'div',
+        { className: 'erw-work-analysis' },
+        h(
+          'div',
+          { className: 'erw-panel-card' },
+          h(
+            'div',
+            { className: 'erw-card-head' },
+            h('span', { className: 'erw-card-title' }, '今日计划'),
+            h('span', { className: 'erw-card-sub' }, today),
+            h('span', { style: { flex: 1 } }),
+            h('button', { type: 'button', className: 'erw-chip', onClick: load, disabled: loading }, loading ? '…' : '刷新'),
+          ),
+          h('div', { className: 'erw-row-actions' },
+            h('input', {
+              className: 'erw-work-input',
+              value: title,
+              placeholder: '加一条今日待办…',
+              onChange: (event) => setTitle(event.target.value),
+              onKeyDown: (event) => { if (event.key === 'Enter') submit(); },
+              style: { flex: 1, minWidth: 0 },
+            }),
+            h('button', { type: 'button', className: 'erw-work-btn', 'data-primary': 'true', onClick: submit, disabled: busy || !title.trim() }, busy ? '保存中…' : '添加'),
+          ),
+          notice ? h('div', { className: 'erw-work-note' }, notice) : null,
+          error ? h('div', { className: 'erw-work-error' }, `加载失败：${error}`) : null,
+          todos.length
+            ? h('div', { className: 'erw-today-list' }, todos.map((item) => h(
+                'button',
+                {
+                  key: item.id,
+                  type: 'button',
+                  className: 'erw-today-item',
+                  'data-overdue': String(overdueOf(item)),
+                  title: item.project ? `项目：${item.project}` : undefined,
+                  onClick: () => toggle(item),
+                },
+                h('span', { className: 'erw-today-box', 'data-done': String(Boolean(item.done)) }),
+                h('span', { className: 'erw-today-title' }, item.title || item.id),
+                item.due ? h('span', { className: 'erw-today-due', 'data-overdue': String(overdueOf(item)) }, String(item.due).slice(5, 10)) : null,
+              )))
+            : h('div', { className: 'erw-work-note' }, loading ? '加载中…' : '今天没有待办，加一条试试'),
+        ),
+        h(
+          'div',
+          { className: 'erw-panel-card' },
+          h('div', { className: 'erw-card-head' }, h('span', { className: 'erw-card-title' }, '今日日志')),
+          journals.length
+            ? h('div', { className: 'erw-today-list' }, journals.map((row) => h(
+                'button',
+                {
+                  key: row.path || row.id,
+                  type: 'button',
+                  className: 'erw-today-item',
+                  onClick: () => onOpenEntry?.(row),
+                },
+                h('span', { className: 'erw-today-title' }, row.title || row.name || row.id),
+                row.status ? h('span', { className: 'erw-today-due' }, row.status) : null,
+              )))
+            : h('div', { className: 'erw-work-note' }, '今天还没有日志；可在对话里说「记一下今天的进展」'),
+        ),
+      );
+    }
+
     /** 条目卡片：类型色点 + 去前缀标题 + 文献信息 + 摘要 + 状态/标签。 */
     function EntryRow(props) {
       const { entry, onOpen, showProject, onQuote } = props;
@@ -2252,6 +2409,7 @@ select.erw-select:focus, textarea.erw-work-input:focus, textarea.erw-textarea:fo
       const toggleMonth = (key) => setMonth(month === key ? '' : key);
 
       const sectionItems = [
+        ['today', '今日'],
         ['overview', '总览'],
         ['entries', '条目'],
         ['projects', '项目'],
@@ -2592,7 +2750,9 @@ select.erw-select:focus, textarea.erw-work-input:focus, textarea.erw-textarea:fo
 
       const content = section === 'overview'
         ? overview
-        : section === 'entries'
+        : section === 'today'
+          ? h(TodayView, { onOpenEntry: onOpenEntry })
+          : section === 'entries'
           ? entriesView
           : section === 'projects'
             ? projectsView
@@ -5110,7 +5270,7 @@ select.erw-select:focus, textarea.erw-work-input:focus, textarea.erw-textarea:fo
           h(
             'div',
             { className: 'erw-work-rail' },
-            [['analysis', '分析'], ['entries', '条目'], ['projects', '项目']].map(([value, label]) => h(
+            [['today', '今日'], ['entries', '条目'], ['analysis', '分析'], ['projects', '项目']].map(([value, label]) => h(
               'button',
               {
                 key: value,
@@ -5127,7 +5287,9 @@ select.erw-select:focus, textarea.erw-work-input:focus, textarea.erw-textarea:fo
           h(
             'div',
             { className: 'erw-work-main' },
-            view === 'analysis'
+            view === 'today'
+              ? h(TodayView, { onOpenEntry: openEntry })
+              : view === 'analysis'
               ? h(WorkAnalysis, { entries, projects, onOpenEntry: openEntry, onOpenProject: focusProject })
               : view === 'projects'
                 ? h(WorkProjects, {

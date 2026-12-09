@@ -2868,6 +2868,59 @@ export function apply(host, rawConfig) {
       },
     },
     {
+      name: 'todos',
+      method: 'GET',
+      handler: async (request, response) => {
+        const params = queryParams(request);
+        const payload = await httpMcp('todo_list', compact({
+          include_done: params.get('done') === '1',
+          project: params.get('project') ?? '',
+        }));
+        sendJson(response, 200, {
+          items: Array.isArray(payload?.items) ? payload.items : [],
+          total: payload?.total ?? 0,
+        });
+      },
+    },
+    {
+      name: 'todo-create',
+      method: 'POST',
+      handler: async (request, response) => {
+        const body = await readJsonBody(request);
+        const title = String(body?.title ?? '').trim();
+        if (!title) {
+          sendJson(response, 400, { error: '待办标题不能为空' });
+          return;
+        }
+        const created = await httpMcp('todo_create', compact({
+          title,
+          due: body?.due ?? '',
+          priority: body?.priority ?? '',
+          project: body?.project ?? '',
+        }));
+        sendJson(response, 200, { created: true, result: created });
+      },
+    },
+    {
+      name: 'todo-update',
+      method: 'POST',
+      handler: async (request, response) => {
+        const body = await readJsonBody(request);
+        const todoId = String(body?.todo_id ?? '').trim();
+        if (!todoId) {
+          sendJson(response, 400, { error: '缺少 todo_id' });
+          return;
+        }
+        // 逾期项标记完成需要二次确认；这里是用户自己勾选，直接带 force。
+        const updated = await httpMcp('todo_update', compact({
+          todo_id: todoId,
+          done: Boolean(body?.done),
+          force: true,
+        }));
+        sendJson(response, 200, { updated: true, result: updated });
+      },
+    },
+    {
       name: 'capture',
       method: 'POST',
       handler: async (request, response) => {
