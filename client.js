@@ -17,7 +17,7 @@ window.__ModuleLoader__.load({
 
     const API = '/dsh-erw-bridge/api/v1';
     /** 客户端版本：改 client.js 后必须重启 DSH（刷新页面不会重读文件），这里用于确认是否加载了新代码。 */
-    const CLIENT_VERSION = '0.43.0';
+    const CLIENT_VERSION = '0.43.1';
     const PANEL_ID = 'erw-knowledge';
     /** 侧栏悬浮卡点击后希望主面板打开的视图（面板挂载时消费一次）。 */
     let pendingView = '';
@@ -1569,6 +1569,8 @@ select.erw-select:focus, textarea.erw-work-input:focus, textarea.erw-textarea:fo
                 loading: analysisLoading,
                 error: analysisError,
                 rootState,
+                sessionCwd: cwd,
+                dirs: projectDirs.dirs ?? {},
                 onOpenProject: openProjectDetail,
                 onOpenSettings: openSettings,
                 onReload: loadAnalysis,
@@ -2460,7 +2462,7 @@ select.erw-select:focus, textarea.erw-work-input:focus, textarea.erw-textarea:fo
      * 右侧内容区。宽屏用多栏网格，窄屏回退单列。筛选条件对全部分区生效。
      */
     function DashboardView(props) {
-      const { analysis, loading, error, rootState, onOpenProject, onOpenSettings, onReload, onOpenEntry } = props;
+      const { analysis, loading, error, rootState, sessionCwd, dirs = {}, onOpenProject, onOpenSettings, onReload, onOpenEntry } = props;
       const [range, setRange] = useState('all');
       const [kind, setKind] = useState('all');
       const [project, setProject] = useState('all');
@@ -2794,6 +2796,13 @@ select.erw-select:focus, textarea.erw-work-input:focus, textarea.erw-textarea:fo
       const projectsView = h(
         'div',
         { className: 'erw-dash-col' },
+        sessionCwd
+          ? h(
+              'div',
+              { className: 'erw-work-note', title: sessionCwd },
+              `当前会话工作区：${sessionCwd}　→　${projectOfCwd(sessionCwd, dirs) ? `已定位「${projectOfCwd(sessionCwd, dirs)}」` : '未匹配任何已绑定目录'}`,
+            )
+          : null,
         projectRows.length
           ? projectRows.map((row) => h(ProjectCard, { key: row.key, row, max: projectMax, onOpen: () => onOpenProject(row.project) }))
           : h('div', { className: 'erw-empty' }, '暂无项目'),
@@ -3956,6 +3965,8 @@ select.erw-select:focus, textarea.erw-work-input:focus, textarea.erw-textarea:fo
 .erw-work-main { min-width: 0; min-height: 0; display: flex; flex-direction: column; gap: 8px; }
 .erw-work-entries { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 8px; }
 .erw-work-analysis { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; padding-right: 2px; }
+.erw-work-projects-wrap { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 6px; }
+.erw-work-projects-wrap .erw-work-grid { flex: 1; min-height: 0; }
 .erw-work-grid { flex: 1; min-height: 0; overflow-y: auto; display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 8px; align-content: start; padding-right: 2px; }
 .erw-work-project { display: flex; flex-direction: column; gap: 6px; border: 1px solid var(--dsw-alias-border-l2); border-radius: 9px; background: var(--dsw-alias-bg-layer-1); padding: 9px 10px; }
 .erw-work-project-head { display: flex; align-items: baseline; gap: 8px; width: 100%; padding: 0; border: none; background: transparent; color: var(--dsw-alias-label-primary); font: inherit; text-align: left; cursor: pointer; }
@@ -5126,7 +5137,18 @@ select.erw-select:focus, textarea.erw-work-input:focus, textarea.erw-textarea:fo
       }).sort((a, b) => b.count - a.count);
       const max = Math.max(1, ...rows.map((row) => row.count));
 
+      const matched = props.sessionCwd ? projectOfCwd(props.sessionCwd, dirs) : '';
       return h(
+        'div',
+        { className: 'erw-work-projects-wrap' },
+        props.sessionCwd
+          ? h(
+              'div',
+              { className: 'erw-work-note', title: props.sessionCwd },
+              `当前会话工作区：${props.sessionCwd}　→　${matched ? `已定位「${matched}」` : '未匹配任何已绑定目录'}`,
+            )
+          : null,
+        h(
         'div',
         { className: 'erw-work-grid' },
         rows.length
@@ -5173,6 +5195,7 @@ select.erw-select:focus, textarea.erw-work-input:focus, textarea.erw-textarea:fo
               );
             })
           : h('div', { className: 'erw-work-empty' }, '暂无项目'),
+        ),
       );
     }
 
@@ -5415,24 +5438,44 @@ select.erw-select:focus, textarea.erw-work-input:focus, textarea.erw-textarea:fo
         setView('entries');
       }, []);
 
-      /** 会话工作区命中已绑定项目目录时，自动切到该项目的条目（每次会话一次）。 */
+      /**
+       * 会话工作区命中已绑定项目目录时，自动切到该项目的条目（每个工作区一次）。
+       * 会话列表是异步就绪的，首次读不到 cwd，所以短暂轮询而不是只试一次。
+       */
       const autoJumped = useRef('');
+      const [sessionCwd, setSessionCwd] = useState('');
       useEffect(() => {
-        const sessionId = composerBridge?.sessionId || readLastSession();
-        if (!sessionId) return;
-        let cwd = '';
-        try {
-          const snapshot = clientCtx?.sessions?.list?.getSnapshot?.();
-          cwd = snapshot?.byId?.[sessionId]?.cwd ?? '';
-        } catch {
-          cwd = '';
-        }
-        if (!cwd || autoJumped.current === cwd) return;
-        const name = projectOfCwd(cwd, projectDirs.dirs ?? {});
-        if (!name) return;
-        autoJumped.current = cwd;
-        focusProject({ name });
-      }, [entries, projectDirs.dirs, focusProject]);
+        let tries = 0;
+        let stopped = false;
+        const attempt = () => {
+          if (stopped) return true;
+          const sessionId = composerBridge?.sessionId || readLastSession();
+          let cwd = '';
+          try {
+            const snapshot = clientCtx?.sessions?.list?.getSnapshot?.();
+            cwd = snapshot?.byId?.[sessionId]?.cwd ?? '';
+          } catch {
+            cwd = '';
+          }
+          if (!cwd) return false;
+          setSessionCwd(cwd);
+          if (autoJumped.current === cwd) return true;
+          const name = projectOfCwd(cwd, projectDirs.dirs ?? {});
+          if (!name) return true;
+          autoJumped.current = cwd;
+          focusProject({ name });
+          return true;
+        };
+        if (attempt()) return undefined;
+        const timer = window.setInterval(() => {
+          tries += 1;
+          if (attempt() || tries >= 20) window.clearInterval(timer);
+        }, 500);
+        return () => {
+          stopped = true;
+          window.clearInterval(timer);
+        };
+      }, [projectDirs.dirs, focusProject]);
 
       const openEntry = useCallback(async (entry) => {
         setSelected(entry);
@@ -5602,6 +5645,7 @@ select.erw-select:focus, textarea.erw-work-input:focus, textarea.erw-textarea:fo
                     entries,
                     onOpenProject: focusProject,
                     dirs: projectDirs.dirs ?? {},
+                    sessionCwd,
                     statusRows: dirStatusRows,
                     candidates: projectDirs.candidates ?? [],
                     busy: dirBusy,
