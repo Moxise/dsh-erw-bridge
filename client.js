@@ -17,7 +17,7 @@ window.__ModuleLoader__.load({
 
     const API = '/dsh-erw-bridge/api/v1';
     /** 客户端版本：改 client.js 后必须重启 DSH（刷新页面不会重读文件），这里用于确认是否加载了新代码。 */
-    const CLIENT_VERSION = '0.42.0';
+    const CLIENT_VERSION = '0.43.0';
     const PANEL_ID = 'erw-knowledge';
     /** 侧栏悬浮卡点击后希望主面板打开的视图（面板挂载时消费一次）。 */
     let pendingView = '';
@@ -857,6 +857,21 @@ select.erw-select:focus, textarea.erw-work-input:focus, textarea.erw-textarea:fo
           setProject({ ...item, loading: false, items: [], kinds: {}, error: friendlyError(err) });
         }
       }, [activeRoot]);
+
+      /** 会话工作区命中某个已绑定的项目目录时，自动打开该项目（每个会话只跳一次）。 */
+      const autoJumped = useRef('');
+      useEffect(() => {
+        if (!cwd) return;
+        if (autoJumped.current === cwd) return;
+        const name = projectOfCwd(cwd, projectDirs.dirs ?? {});
+        if (!name) return;
+        if (mode === 'project' && project?.name === name) {
+          autoJumped.current = cwd;
+          return;
+        }
+        autoJumped.current = cwd;
+        openProjectDetail({ name });
+      }, [cwd, projectDirs.dirs, mode, project?.name, openProjectDetail]);
 
       const openProjectItem = useCallback((item) => {
         const root = analysis?.rootPath || activeRoot;
@@ -4559,6 +4574,27 @@ select.erw-select:focus, textarea.erw-work-input:focus, textarea.erw-textarea:fo
       return lines.join('\n');
     }
 
+    /** 路径归一：统一分隔符、去尾斜杠、忽略大小写，用于比对工作区与会话目录。 */
+    function samePath(a, b) {
+      const norm = (value) => String(value ?? '').replace(/\\/g, '/').replace(/\/+$/, '').toLowerCase();
+      const left = norm(a);
+      return left !== '' && left === norm(b);
+    }
+
+    /**
+     * 会话目录 → 绑定了该目录的项目名。
+     * @param cwd - 会话工作区路径
+     * @param dirs - 项目名到绑定目录列表的映射（来自 /settings 的 projectDirs）
+     * @returns 命中的项目名，未命中返回空串
+     */
+    function projectOfCwd(cwd, dirs) {
+      if (!cwd || !dirs) return '';
+      for (const [name, list] of Object.entries(dirs)) {
+        if (Array.isArray(list) && list.some((dir) => samePath(dir, cwd))) return name;
+      }
+      return '';
+    }
+
     /** 条目 → 引用文本（元信息 + 正文）。 */
     function entryQuote(entry, body) {
       if (!entry) return '';
@@ -5378,6 +5414,25 @@ select.erw-select:focus, textarea.erw-work-input:focus, textarea.erw-textarea:fo
         setProject(item?.name ?? '');
         setView('entries');
       }, []);
+
+      /** 会话工作区命中已绑定项目目录时，自动切到该项目的条目（每次会话一次）。 */
+      const autoJumped = useRef('');
+      useEffect(() => {
+        const sessionId = composerBridge?.sessionId || readLastSession();
+        if (!sessionId) return;
+        let cwd = '';
+        try {
+          const snapshot = clientCtx?.sessions?.list?.getSnapshot?.();
+          cwd = snapshot?.byId?.[sessionId]?.cwd ?? '';
+        } catch {
+          cwd = '';
+        }
+        if (!cwd || autoJumped.current === cwd) return;
+        const name = projectOfCwd(cwd, projectDirs.dirs ?? {});
+        if (!name) return;
+        autoJumped.current = cwd;
+        focusProject({ name });
+      }, [entries, projectDirs.dirs, focusProject]);
 
       const openEntry = useCallback(async (entry) => {
         setSelected(entry);
