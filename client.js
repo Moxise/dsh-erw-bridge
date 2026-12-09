@@ -17,7 +17,7 @@ window.__ModuleLoader__.load({
 
     const API = '/dsh-erw-bridge/api/v1';
     /** 客户端版本：改 client.js 后必须重启 DSH（刷新页面不会重读文件），这里用于确认是否加载了新代码。 */
-    const CLIENT_VERSION = '0.36.2';
+    const CLIENT_VERSION = '0.37.0';
     const PANEL_ID = 'erw-knowledge';
     /** 右侧栏 tab 类型：kind 决定 openTab 的目标，id 决定 body 的注册键。 */
     const RIGHT_KIND = 'erw-overview';
@@ -252,7 +252,7 @@ select.erw-select:focus, textarea.erw-work-input:focus, textarea.erw-textarea:fo
 }
 .erw-work-card:hover .erw-at-btn,
 .erw-entry:hover .erw-at-btn { opacity: 1; color: var(--dsw-alias-brand-primary); border-color: var(--dsw-alias-brand-primary); }
-.erw-at-btn:hover { background: var(--dsw-alias-brand-primary, #3b82f6); color: #fff; border-color: transparent; }
+.erw-at-btn:hover { background: var(--dsw-alias-bg-layer-2, rgba(127,127,127,.16)); color: var(--dsw-alias-brand-primary); border-color: var(--dsw-alias-brand-primary); opacity: 1; }
 
 /* 跨面板共享控件：新建/详情表单两侧都用（NewForm 在主面板与右侧栏复用） */
 .erw-work-spacer { flex: 1; }
@@ -579,8 +579,9 @@ select.erw-select:focus, textarea.erw-work-input:focus, textarea.erw-textarea:fo
           if (dir !== '') await loadDir(dir);
         }
         await loadSummary();
-        if (mode === 'analysis') await loadAnalysis();
-      }, [expanded, loadDir, loadSummary, loadAnalysis, mode]);
+        // 顶部「刷新」同时重载分析数据，替代原先单独的「重新分析」按钮。
+        await loadAnalysis();
+      }, [expanded, loadDir, loadSummary, loadAnalysis]);
 
       useEffect(() => {
         loadDir('');
@@ -1623,7 +1624,7 @@ select.erw-select:focus, textarea.erw-work-input:focus, textarea.erw-textarea:fo
 .erw-ctl { display: flex; flex-direction: column; gap: 6px; padding: 7px 8px; border: 1px solid var(--dsw-alias-border-l2); border-radius: 9px; background: var(--dsw-alias-bg-layer-1); }
 .erw-ctl-row { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; row-gap: 6px; }
 .erw-ctl-label { flex: 0 0 auto; font-size: 10.5px; letter-spacing: .02em; color: var(--dsw-alias-label-secondary); margin-right: 3px; }
-.erw-ctl-select { flex: 0 0 auto; width: auto; max-width: 46%; padding: 3px 24px 3px 6px; font-size: 11px; }
+.erw-ctl-select { flex: 0 0 auto; width: auto; min-width: 84px; max-width: 46%; padding: 3px 26px 3px 8px; font-size: 11px; text-overflow: ellipsis; }
 .erw-ctl-search { flex: 1; min-width: 90px; padding: 3px 7px; font-size: 11px; }
 .erw-chip-active, .erw-chip-active:hover { color: #2563eb; background: rgba(59,130,246,.12); border-color: rgba(59,130,246,.35); }
 .erw-seg { display: inline-flex; border: 1px solid var(--dsw-alias-border-l2); border-radius: 8px; overflow: hidden; }
@@ -2572,7 +2573,6 @@ select.erw-select:focus, textarea.erw-work-input:focus, textarea.erw-textarea:fo
                   'div',
                   { className: 'erw-row-actions', style: { marginTop: 6 } },
                   h('button', { type: 'button', className: 'erw-chip', onClick: onOpenSettings, disabled: !onOpenSettings }, '打开设置'),
-                  h('button', { type: 'button', className: 'erw-chip', onClick: onReload, disabled: !onReload }, '重新分析'),
                 ),
               ),
           h(
@@ -2636,7 +2636,6 @@ select.erw-select:focus, textarea.erw-work-input:focus, textarea.erw-textarea:fo
             { className: 'erw-ctl-row' },
             h('span', { className: 'erw-card-sub' }, `筛出 ${filtered.length} / ${entries.length} 条`),
             h('span', { style: { flex: 1 } }),
-            onReload ? h('button', { type: 'button', className: 'erw-chip', onClick: onReload }, '重新分析') : null,
           ),
           h('div', { className: 'erw-dash-scroll' }, content),
         ),
