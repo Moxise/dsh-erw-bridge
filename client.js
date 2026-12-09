@@ -17,8 +17,10 @@ window.__ModuleLoader__.load({
 
     const API = '/dsh-erw-bridge/api/v1';
     /** 客户端版本：改 client.js 后必须重启 DSH（刷新页面不会重读文件），这里用于确认是否加载了新代码。 */
-    const CLIENT_VERSION = '0.40.0';
+    const CLIENT_VERSION = '0.41.0';
     const PANEL_ID = 'erw-knowledge';
+    /** 侧栏悬浮卡点击后希望主面板打开的视图（面板挂载时消费一次）。 */
+    let pendingView = '';
     /** 右侧栏 tab 类型：kind 决定 openTab 的目标，id 决定 body 的注册键。 */
     const RIGHT_KIND = 'erw-overview';
     const RIGHT_ID = 'dsh-erw-bridge';
@@ -343,6 +345,28 @@ select.erw-select:focus, textarea.erw-work-input:focus, textarea.erw-textarea:fo
 .erw-today-due { flex: 0 0 auto; font-size: 10.5px; color: var(--dsw-alias-label-secondary); font-variant-numeric: tabular-nums; }
 .erw-today-due[data-overdue="true"] { color: var(--dsw-alias-state-error-primary, #e5484d); }
 .erw-today-item[data-overdue="true"] .erw-today-title { color: var(--dsw-alias-state-error-primary, #e5484d); }
+
+/* 左侧边栏底部悬浮卡 */
+.erw-footer-card {
+  display: flex; flex-direction: column; gap: 4px; width: 100%;
+  margin: 4px 0; padding: 7px 9px; box-sizing: border-box;
+  border: 1px solid var(--dsw-alias-border-l2); border-radius: 10px;
+  background: var(--dsw-alias-bg-layer-1); color: var(--dsw-alias-label-primary);
+  font: inherit; text-align: left; cursor: pointer;
+}
+.erw-footer-card:hover { border-color: var(--dsw-alias-brand-primary); }
+.erw-footer-head { display: flex; align-items: baseline; gap: 6px; }
+.erw-footer-title { font-size: 11.5px; font-weight: 700; }
+.erw-footer-count { margin-left: auto; font-size: 11px; font-weight: 700; color: var(--dsw-alias-brand-primary); font-variant-numeric: tabular-nums; }
+.erw-footer-count[data-empty="true"] { color: var(--dsw-alias-label-secondary); font-weight: 400; }
+.erw-footer-list { display: flex; flex-direction: column; gap: 3px; }
+.erw-footer-item { display: flex; align-items: center; gap: 5px; min-width: 0; }
+.erw-footer-text { flex: 1; min-width: 0; font-size: 10.5px; color: var(--dsw-alias-label-secondary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.erw-footer-text[data-overdue="true"] { color: var(--dsw-alias-state-error-primary, #e5484d); }
+.erw-footer-due { flex: 0 0 auto; font-size: 9.5px; color: var(--dsw-alias-label-secondary); font-variant-numeric: tabular-nums; }
+.erw-footer-due[data-overdue="true"] { color: var(--dsw-alias-state-error-primary, #e5484d); }
+.erw-footer-empty { font-size: 10.5px; color: var(--dsw-alias-label-secondary); }
+.erw-footer-more { font-size: 9.5px; color: var(--dsw-alias-label-secondary); }
 
 `;
 
@@ -2120,6 +2144,66 @@ select.erw-select:focus, textarea.erw-work-input:focus, textarea.erw-textarea:fo
               )))
             : h('div', { className: 'erw-work-note' }, '今天还没有日志；可在对话里说「记一下今天的进展」'),
         ),
+      );
+    }
+
+    /**
+     * 左侧边栏底部悬浮卡：今日待办摘要。
+     * 注册到 `sidebar.footer.action`（费用插件用的同一个位置），点击打开主面板「今日」。
+     */
+    function TodayFooterCard() {
+      const [todos, setTodos] = useState([]);
+      const [loading, setLoading] = useState(true);
+      const today = isoDate(new Date());
+
+      const load = useCallback(async () => {
+        try {
+          const data = await api('/todos');
+          const items = Array.isArray(data.items) ? data.items : [];
+          setTodos(items.filter((item) => !item.done));
+        } catch {
+          setTodos([]);
+        } finally {
+          setLoading(false);
+        }
+      }, []);
+
+      useEffect(() => { load(); }, [load]);
+
+      const openToday = useCallback(() => {
+        pendingView = 'today';
+        clientCtx?.layout?.selectPanel?.(PANEL_ID);
+      }, []);
+
+      const overdue = (item) => Boolean(item.due) && String(item.due).slice(0, 10) < today;
+      const shown = todos.slice(0, 3);
+
+      return h(
+        'button',
+        {
+          type: 'button',
+          className: 'erw-footer-card',
+          title: '打开「科研工作台 → 今日」',
+          onClick: openToday,
+        },
+        h(
+          'div',
+          { className: 'erw-footer-head' },
+          h('span', { className: 'erw-footer-title' }, '今日计划'),
+          h('span', { className: 'erw-footer-count', 'data-empty': String(todos.length === 0) }, loading ? '…' : String(todos.length)),
+        ),
+        shown.length
+          ? h('div', { className: 'erw-footer-list' }, shown.map((item) => h(
+              'div',
+              { key: item.id, className: 'erw-footer-item' },
+              h('span', { className: 'erw-today-box', 'data-done': 'false' }),
+              h('span', { className: 'erw-footer-text', 'data-overdue': String(overdue(item)) }, item.title || item.id),
+              item.due ? h('span', { className: 'erw-footer-due', 'data-overdue': String(overdue(item)) }, String(item.due).slice(5, 10)) : null,
+            )))
+          : h('div', { className: 'erw-footer-empty' }, loading ? '加载中…' : '今天没有待办'),
+        todos.length > shown.length
+          ? h('div', { className: 'erw-footer-more' }, `还有 ${todos.length - shown.length} 条`)
+          : null,
       );
     }
 
@@ -5013,7 +5097,12 @@ select.erw-select:focus, textarea.erw-work-input:focus, textarea.erw-textarea:fo
       const [busy, setBusy] = useState(false);
       const [notice, setNotice] = useState('');
       const [newOpen, setNewOpen] = useState(false);
-      const [view, setView] = useState('analysis');
+      // 侧栏悬浮卡可以把面板直接带到「今日」
+      const [view, setView] = useState(() => {
+        const wanted = pendingView || 'analysis';
+        pendingView = '';
+        return wanted;
+      });
       const [dirBusy, setDirBusy] = useState(false);
       const [projectDirs, setProjectDirs] = useState({ dirs: {}, rows: [], candidates: [] });
       const [dirsDraft, setDirsDraft] = useState({});
@@ -5557,6 +5646,14 @@ select.erw-select:focus, textarea.erw-work-input:focus, textarea.erw-textarea:fo
         );
         ctx.slots.inject('main', () =>
           ctx.slots.register({ name: 'main', key: PANEL_ID }, ErwPanel),
+        );
+
+        /* 左侧边栏底部悬浮卡：今日待办摘要，点击打开面板「今日」。 */
+        ctx.slots.inject('sidebar.footer.action', () =>
+          ctx.slots.register(
+            { name: 'sidebar.footer.action', id: 'erw-today', order: 90 },
+            TodayFooterCard,
+          ),
         );
 
         /* 隐形输入桥：拿到当前会话 id，供面板「插入对话」直接插引用 chip。 */
