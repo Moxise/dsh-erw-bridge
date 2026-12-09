@@ -1,5 +1,18 @@
 # CHANGELOG
 
+## 0.47.1 · 2026-12-09
+
+修复点击「今日」后内容全部消失。
+
+### 修复
+
+- `TodayView` 里 `saveQuick` 的依赖数组引用了 `load`，但 `saveQuick` 定义在 `load` 之前——求值时命中 TDZ（`Cannot access 'load' before initialization`），组件抛错，整个面板内容消失。已把 `saveQuick` 移到 `load` 之后。
+
+### 新增（自检）
+
+- `tdz-check.mjs` 不再写死组件名单，改为自动扫描所有顶层组件，避免新组件漏检。
+- `.scratch/today-smoke.mjs`：单独渲染 `TodayView`，确认不抛错且四块内容齐全。
+
 ## 0.47.0 · 2026-12-09
 
 选中文字后右键即可引用。

@@ -17,7 +17,7 @@ window.__ModuleLoader__.load({
 
     const API = '/dsh-erw-bridge/api/v1';
     /** 客户端版本：改 client.js 后必须重启 DSH（刷新页面不会重读文件），这里用于确认是否加载了新代码。 */
-    const CLIENT_VERSION = '0.47.0';
+    const CLIENT_VERSION = '0.47.1';
     const PANEL_ID = 'erw-knowledge';
     /** 侧栏悬浮卡点击后希望主面板打开的视图（面板挂载时消费一次）。 */
     let pendingView = '';
@@ -2087,22 +2087,6 @@ select.erw-select:focus, textarea.erw-work-input:focus, textarea.erw-textarea:fo
       const today = isoDate(new Date());
 
       /** 快速记录：写进今天的日志。 */
-      const saveQuick = useCallback(async () => {
-        if (!quick.trim()) return;
-        setQuickBusy(true);
-        setNotice('');
-        try {
-          await quickJournal(quick, today);
-          setQuick('');
-          setNotice('已记入今日日志');
-          await load();
-        } catch (err) {
-          setNotice(err instanceof Error ? err.message : String(err));
-        } finally {
-          setQuickBusy(false);
-        }
-      }, [quick, today, load]);
-
       const load = useCallback(async () => {
         setLoading(true);
         setError('');
@@ -2124,6 +2108,22 @@ select.erw-select:focus, textarea.erw-work-input:focus, textarea.erw-textarea:fo
       }, [today]);
 
       useEffect(() => { load(); }, [load]);
+
+      const saveQuick = useCallback(async () => {
+        if (!quick.trim()) return;
+        setQuickBusy(true);
+        setNotice('');
+        try {
+          await quickJournal(quick, today);
+          setQuick('');
+          setNotice('已记入今日日志');
+          await load();
+        } catch (err) {
+          setNotice(err instanceof Error ? err.message : String(err));
+        } finally {
+          setQuickBusy(false);
+        }
+      }, [quick, today, load]);
 
       const submit = useCallback(async () => {
         if (!title.trim()) return;
