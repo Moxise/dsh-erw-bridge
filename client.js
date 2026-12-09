@@ -17,7 +17,7 @@ window.__ModuleLoader__.load({
 
     const API = '/dsh-erw-bridge/api/v1';
     /** 客户端版本：改 client.js 后必须重启 DSH（刷新页面不会重读文件），这里用于确认是否加载了新代码。 */
-    const CLIENT_VERSION = '0.46.0';
+    const CLIENT_VERSION = '0.46.1';
     const PANEL_ID = 'erw-knowledge';
     /** 侧栏悬浮卡点击后希望主面板打开的视图（面板挂载时消费一次）。 */
     let pendingView = '';
@@ -5357,11 +5357,7 @@ select.erw-select:focus, textarea.erw-work-input:focus, textarea.erw-textarea:fo
     /** 详情：元信息表格 + Markdown 正文 + 复制/追加。 */
     function WorkDetail(props) {
       const { entry, body, onCopy, onInsert, notice } = props;
-      if (!entry) {
-        return h('div', { className: 'erw-work-detail' },
-          h('div', { className: 'erw-work-empty' }, '从左侧选一条条目查看正文'));
-      }
-      const { main } = splitTitle(entry.title || entry.name, entry.kind);
+      // hooks 必须先于任何条件返回执行，否则 entry 从空到有值时 hook 数量变化会抛错。
       const [picked, setPicked] = useState(null);
       const mdRef = useRef(null);
       /** 鼠标松开：若在正文里选中了文字，浮出「引用选段」。 */
@@ -5373,7 +5369,7 @@ select.erw-select:focus, textarea.erw-work-input:focus, textarea.erw-textarea:fo
         }
         setPicked({
           text: found.text,
-          left: Math.max(12, Math.min(found.rect.left + found.rect.width / 2 - 40, window.innerWidth - 120)),
+          left: Math.max(12, Math.min(found.rect.left + found.rect.width / 2 - 40, window.innerWidth - 140)),
           top: Math.max(12, found.rect.top - 34),
         });
       }, []);
@@ -5383,6 +5379,12 @@ select.erw-select:focus, textarea.erw-work-input:focus, textarea.erw-textarea:fo
         else notifyUser?.('未能引用选段：请确认对话输入框可用');
         setPicked(null);
       }, [picked, entry]);
+
+      if (!entry) {
+        return h('div', { className: 'erw-work-detail' },
+          h('div', { className: 'erw-work-empty' }, '从左侧选一条条目查看正文'));
+      }
+      const { main } = splitTitle(entry.title || entry.name, entry.kind);
       const meta = [
         ['类型', kindLabel(entry.kind)],
         ['项目', (entry.projects ?? []).join(' / ') || '未归属'],
@@ -5397,7 +5399,20 @@ select.erw-select:focus, textarea.erw-work-input:focus, textarea.erw-textarea:fo
         if (entry.year) meta.push(['年份', entry.year]);
         if (entry.doi) meta.push(['DOI', entry.doi]);
       }
+      const quoteOverlay = picked
+        ? h('button', {
+            type: 'button',
+            className: 'erw-pick-quote',
+            style: { left: picked.left, top: picked.top },
+            onMouseDown: (event) => event.preventDefault(),
+            onClick: quotePicked,
+          }, `引用选段（${picked.text.length} 字）`)
+        : null;
+
       return h(
+        Fragment,
+        null,
+        h(
         'div',
         { className: 'erw-work-detail' },
         h(
@@ -5438,21 +5453,14 @@ select.erw-select:focus, textarea.erw-work-input:focus, textarea.erw-textarea:fo
                   else notifyUser?.(`未能引用「${heading}」：请确认对话输入框可用`);
                 },
               })),
-        picked
-          ? h('button', {
-              type: 'button',
-              className: 'erw-pick-quote',
-              style: { left: picked.left, top: picked.top },
-              onMouseDown: (event) => event.preventDefault(),
-              onClick: quotePicked,
-            }, `引用选段（${picked.text.length} 字）`)
-          : null,
+        ),
+        quoteOverlay,
       );
     }
 
     /**
      * 主面板「科研工作台」：左侧全量条目列表（262 条来自文件扫描，非索引的 50 条），
-     * 右侧 Markdown 详情，支持搜索/类型/项目/状态/排序与追加正文。
+     * 右侧 Markdown 详情，支持搜索/类型/项目/状态/排序与新建。
      */
     function ErwPanel() {
       const [entries, setEntries] = useState([]);

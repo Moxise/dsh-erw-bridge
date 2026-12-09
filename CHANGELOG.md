@@ -1,5 +1,14 @@
 # CHANGELOG
 
+## 0.46.1 · 2026-12-09
+
+修复选中文字后不出现引用按钮。
+
+### 修复
+
+- **Hooks 顺序错误**：`WorkDetail` 里 `useState`/`useRef`/`useCallback` 写在 `if (!entry) return null` 之后。`entry` 从空到有值时 hook 数量变化，React 会抛错并导致浮层状态永远不更新。已把 hooks 移到条件返回之前。
+- **浮层可能被裁剪**：详情容器带 `overflow: hidden`，`position: fixed` 的浮层若受祖先 `transform` 影响会被裁掉。现在浮层作为 Fragment 的兄弟节点渲染在详情容器之外。
+
 ## 0.46.0 · 2026-12-09
 
 支持引用选中的文字。
