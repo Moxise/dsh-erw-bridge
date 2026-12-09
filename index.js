@@ -383,6 +383,8 @@ export function apply(host, rawConfig) {
       status: String(args?.status ?? '').trim(),
       projects: project ? [project] : [],
       tags,
+      // journal / summary / experiment 的日期字段，快速记录会带上当天日期
+      record_date: String(args?.record_date ?? '').trim(),
     });
     const created = await callMcp(agent, 'kb_create_entry', createArgs, signal);
     if (!created?.created) {

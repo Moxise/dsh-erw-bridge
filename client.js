@@ -17,7 +17,7 @@ window.__ModuleLoader__.load({
 
     const API = '/dsh-erw-bridge/api/v1';
     /** 客户端版本：改 client.js 后必须重启 DSH（刷新页面不会重读文件），这里用于确认是否加载了新代码。 */
-    const CLIENT_VERSION = '0.41.0';
+    const CLIENT_VERSION = '0.42.0';
     const PANEL_ID = 'erw-knowledge';
     /** 侧栏悬浮卡点击后希望主面板打开的视图（面板挂载时消费一次）。 */
     let pendingView = '';
@@ -330,6 +330,25 @@ select.erw-select:focus, textarea.erw-work-input:focus, textarea.erw-textarea:fo
 .erw-work-note { font-size: 11px; color: var(--dsw-alias-label-secondary); }
 .erw-work-error { font-size: 11.5px; color: var(--dsw-alias-state-error-primary); }
 .erw-work-empty { flex: 1; display: flex; align-items: center; justify-content: center; font-size: 12px; color: var(--dsw-alias-label-secondary); }
+/* 侧栏悬浮卡：快速记录 */
+.erw-footer-quick-btn {
+  flex: 0 0 auto; margin-left: 4px; padding: 0 4px;
+  border: 1px solid transparent; border-radius: 6px;
+  background: transparent; color: var(--dsw-alias-label-secondary);
+  font: inherit; font-size: 11px; line-height: 16px; cursor: pointer;
+}
+.erw-footer-quick-btn:hover { color: var(--dsw-alias-brand-primary); border-color: var(--dsw-alias-border-l2); }
+.erw-footer-quick-btn[data-active="true"] { background: var(--dsw-alias-brand-primary, #3b82f6); color: #fff; border-color: transparent; }
+.erw-footer-quick { display: flex; flex-direction: column; gap: 4px; margin-top: 2px; }
+.erw-footer-quick-input {
+  width: 100%; box-sizing: border-box; resize: vertical;
+  padding: 5px 7px; border-radius: 8px; border: 1px solid var(--dsw-alias-border-l2);
+  background: var(--dsw-alias-bg-layer-2, rgba(127,127,127,.08));
+  color: var(--dsw-alias-label-primary); font: inherit; font-size: 11px; outline: none;
+}
+.erw-footer-quick-actions { display: flex; align-items: center; gap: 6px; }
+.erw-footer-quick-msg { font-size: 10px; color: var(--dsw-alias-label-secondary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
 /* 「今日」视图 */
 .erw-today-list { display: flex; flex-direction: column; gap: 4px; }
 .erw-today-item {
@@ -2019,7 +2038,26 @@ select.erw-select:focus, textarea.erw-work-input:focus, textarea.erw-textarea:fo
       const [title, setTitle] = useState('');
       const [busy, setBusy] = useState(false);
       const [notice, setNotice] = useState('');
+      const [quick, setQuick] = useState('');
+      const [quickBusy, setQuickBusy] = useState(false);
       const today = isoDate(new Date());
+
+      /** 快速记录：写进今天的日志。 */
+      const saveQuick = useCallback(async () => {
+        if (!quick.trim()) return;
+        setQuickBusy(true);
+        setNotice('');
+        try {
+          await quickJournal(quick, today);
+          setQuick('');
+          setNotice('已记入今日日志');
+          await load();
+        } catch (err) {
+          setNotice(err instanceof Error ? err.message : String(err));
+        } finally {
+          setQuickBusy(false);
+        }
+      }, [quick, today, load]);
 
       const load = useCallback(async () => {
         setLoading(true);
@@ -2085,6 +2123,33 @@ select.erw-select:focus, textarea.erw-work-input:focus, textarea.erw-textarea:fo
       return h(
         'div',
         { className: 'erw-work-analysis' },
+        h(
+          'div',
+          { className: 'erw-panel-card' },
+          h('div', { className: 'erw-card-head' }, h('span', { className: 'erw-card-title' }, '快速记录')),
+          h('textarea', {
+            className: 'erw-footer-quick-input',
+            rows: 2,
+            value: quick,
+            placeholder: '一句话记下刚才做了什么…（Ctrl+Enter 保存）',
+            onChange: (event) => setQuick(event.target.value),
+            onKeyDown: (event) => {
+              if ((event.ctrlKey || event.metaKey) && event.key === 'Enter') saveQuick();
+            },
+          }),
+          h(
+            'div',
+            { className: 'erw-row-actions' },
+            h('button', {
+              type: 'button',
+              className: 'erw-work-btn',
+              'data-primary': 'true',
+              onClick: saveQuick,
+              disabled: quickBusy || !quick.trim(),
+            }, quickBusy ? '保存中…' : '记下'),
+            notice ? h('span', { className: 'erw-work-note' }, notice) : null,
+          ),
+        ),
         h(
           'div',
           { className: 'erw-panel-card' },
@@ -2154,7 +2219,29 @@ select.erw-select:focus, textarea.erw-work-input:focus, textarea.erw-textarea:fo
     function TodayFooterCard() {
       const [todos, setTodos] = useState([]);
       const [loading, setLoading] = useState(true);
+      const [quickOpen, setQuickOpen] = useState(false);
+      const [quickText, setQuickText] = useState('');
+      const [quickBusy, setQuickBusy] = useState(false);
+      const [quickMsg, setQuickMsg] = useState('');
       const today = isoDate(new Date());
+
+      /** 快速记录：一句话写进今天的日志，不需要建条目表单。 */
+      const saveQuick = useCallback(async () => {
+        const text = quickText.trim();
+        if (!text) return;
+        setQuickBusy(true);
+        setQuickMsg('');
+        try {
+          await quickJournal(text, today);
+          setQuickText('');
+          setQuickMsg('已记入今日日志');
+          window.setTimeout(() => setQuickMsg(''), 2000);
+        } catch (err) {
+          setQuickMsg(err instanceof Error ? err.message : String(err));
+        } finally {
+          setQuickBusy(false);
+        }
+      }, [quickText, today]);
 
       const load = useCallback(async () => {
         try {
@@ -2179,19 +2266,66 @@ select.erw-select:focus, textarea.erw-work-input:focus, textarea.erw-textarea:fo
       const shown = todos.slice(0, 3);
 
       return h(
-        'button',
+        'div',
         {
-          type: 'button',
           className: 'erw-footer-card',
+          role: 'button',
+          tabIndex: 0,
           title: '打开「科研工作台 → 今日」',
           onClick: openToday,
+          onKeyDown: (event) => {
+            if (event.key === 'Enter' || event.key === ' ') {
+              event.preventDefault();
+              openToday();
+            }
+          },
         },
         h(
           'div',
           { className: 'erw-footer-head' },
           h('span', { className: 'erw-footer-title' }, '今日计划'),
           h('span', { className: 'erw-footer-count', 'data-empty': String(todos.length === 0) }, loading ? '…' : String(todos.length)),
+          h('button', {
+            type: 'button',
+            className: 'erw-footer-quick-btn',
+            'data-active': String(quickOpen),
+            title: '快速记录到今日日志',
+            'aria-label': '快速记录到今日日志',
+            onClick: (event) => {
+              event.stopPropagation();
+              setQuickMsg('');
+              setQuickOpen((prev) => !prev);
+            },
+          }, '✎'),
         ),
+        quickOpen
+          ? h(
+              'div',
+              { className: 'erw-footer-quick', onClick: (event) => event.stopPropagation() },
+              h('textarea', {
+                className: 'erw-footer-quick-input',
+                rows: 2,
+                value: quickText,
+                placeholder: '记一笔…（Ctrl+Enter 保存）',
+                onChange: (event) => setQuickText(event.target.value),
+                onKeyDown: (event) => {
+                  if ((event.ctrlKey || event.metaKey) && event.key === 'Enter') saveQuick();
+                },
+              }),
+              h(
+                'div',
+                { className: 'erw-footer-quick-actions' },
+                h('button', {
+                  type: 'button',
+                  className: 'erw-work-btn',
+                  'data-primary': 'true',
+                  onClick: saveQuick,
+                  disabled: quickBusy || !quickText.trim(),
+                }, quickBusy ? '保存中…' : '记下'),
+                quickMsg ? h('span', { className: 'erw-footer-quick-msg' }, quickMsg) : null,
+              ),
+            )
+          : null,
         shown.length
           ? h('div', { className: 'erw-footer-list' }, shown.map((item) => h(
               'div',
@@ -4440,6 +4574,33 @@ select.erw-select:focus, textarea.erw-work-input:focus, textarea.erw-textarea:fo
         ],
         stripLeadingHeading(body, title),
       );
+    }
+
+    /**
+     * 快速记录：把一段自由文本写成当天的日志条目。
+     * 侧栏悬浮卡与「今日」视图共用，标题取内容摘要。
+     * @param text - 用户输入的自由文本
+     * @param today - 当天日期 YYYY-MM-DD
+     * @returns 写入结果
+     */
+    async function quickJournal(text, today) {
+      const value = String(text ?? '').trim();
+      if (!value) throw new Error('内容为空');
+      const summary = value.replace(/\s+/g, ' ').slice(0, 24);
+      const data = await api('/capture', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({
+          kind: 'journal',
+          // 工作台要求日志标题以完整日期开头（日志-YYYY-MM-DD …）
+          name: `${today} ${summary}`,
+          body: value,
+          record_date: today,
+          tags: ['快速记录'],
+        }),
+      });
+      if (!data.written) throw new Error(data.error || data.hint || '未写入');
+      return data;
     }
 
     /** 工作台文件 → 引用文本。 */
