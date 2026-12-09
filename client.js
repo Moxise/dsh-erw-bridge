@@ -17,7 +17,7 @@ window.__ModuleLoader__.load({
 
     const API = '/dsh-erw-bridge/api/v1';
     /** 客户端版本：改 client.js 后必须重启 DSH（刷新页面不会重读文件），这里用于确认是否加载了新代码。 */
-    const CLIENT_VERSION = '0.34.0';
+    const CLIENT_VERSION = '0.34.1';
     const PANEL_ID = 'erw-knowledge';
     /** 右侧栏 tab 类型：kind 决定 openTab 的目标，id 决定 body 的注册键。 */
     const RIGHT_KIND = 'erw-overview';
@@ -3370,7 +3370,23 @@ select.erw-select:focus, textarea.erw-work-input:focus, textarea.erw-textarea:fo
 .erw-work-card-title { font-size: 12.5px; font-weight: 600; line-height: 1.4; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .erw-work-card-excerpt { font-size: 11px; line-height: 1.5; color: var(--dsw-alias-label-secondary); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .erw-work-card-meta { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; font-size: 10px; color: var(--dsw-alias-label-secondary); }
-.erw-work-card-actions { display: flex; justify-content: flex-end; margin-top: 1px; }
+/* 卡片行内引用按钮：默认淡显，悬停卡片时高亮，行为与文件树的「@文件」一致 */
+.erw-at-btn {
+  flex: 0 0 auto;
+  font: inherit;
+  font-size: 10px;
+  line-height: 16px;
+  padding: 0 7px;
+  border-radius: 999px;
+  border: 1px solid var(--dsw-alias-border-l2);
+  background: var(--dsw-alias-bg-layer-1);
+  color: var(--dsw-alias-label-secondary);
+  cursor: pointer;
+  opacity: .55;
+  transition: opacity .12s, color .12s, border-color .12s, background .12s;
+}
+.erw-work-card:hover .erw-at-btn { opacity: 1; color: var(--dsw-alias-brand-primary); border-color: var(--dsw-alias-brand-primary); }
+.erw-at-btn:hover { background: var(--dsw-alias-brand-primary, #3b82f6); color: #fff; border-color: transparent; }
 /* 主面板只注入 WORK_CSS，这几类在别处定义，这里补一份避免样式缺失 */
 .erw-kind-dot { flex: 0 0 auto; width: 7px; height: 7px; border-radius: 2px; }
 .erw-entry-cat { padding: 0 5px; border-radius: 4px; border: 1px solid var(--dsw-alias-border-l2); }
@@ -4511,6 +4527,15 @@ select.erw-select:focus, textarea.erw-work-input:focus, textarea.erw-textarea:fo
           category ? h('span', { className: 'erw-entry-cat' }, category) : null,
           entry.status ? h('span', { className: 'erw-pill' }, entry.status) : null,
           h('span', { style: { flex: 1 } }),
+          h('button', {
+            type: 'button',
+            className: 'erw-at-btn',
+            title: '插入引用到对话（与文件树的 @文件 相同）',
+            onClick: (event) => {
+              event.stopPropagation();
+              onQuote?.(entry);
+            },
+          }, '@条目'),
           h('span', null, formatTime(entry.updated)),
         ),
         h('div', { className: 'erw-work-card-title' }, main),
@@ -4520,19 +4545,6 @@ select.erw-select:focus, textarea.erw-work-input:focus, textarea.erw-textarea:fo
           { className: 'erw-work-card-meta' },
           entry.projects?.length ? h('span', null, entry.projects.join(' / ')) : h('span', null, '未归属项目'),
           (entry.tags ?? []).slice(0, 3).map((tag) => h('span', { key: tag, className: 'erw-work-tag' }, tag)),
-        ),
-        h(
-          'div',
-          { className: 'erw-work-card-actions' },
-          h('button', {
-            type: 'button',
-            className: 'erw-work-btn',
-            title: '把该条目作为附件放入对话输入框',
-            onClick: (event) => {
-              event.stopPropagation();
-              onQuote?.(entry);
-            },
-          }, '插入对话'),
         ),
       );
     }
@@ -5160,7 +5172,7 @@ select.erw-select:focus, textarea.erw-work-input:focus, textarea.erw-textarea:fo
     }
 
     return {
-      inject: ['slots', 'layout', 'sidebarRightTabs', 'inputTriggers'],
+      inject: ['slots', 'layout', 'sidebarRightTabs', 'inputTriggers', 'sessions'],
       apply(ctx) {
         clientCtx = ctx;
 
