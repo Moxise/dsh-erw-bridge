@@ -1,5 +1,21 @@
 # CHANGELOG
 
+## 0.34.0 · 2026-12-09
+
+「插入对话」改为真正的 `@` 引用 chip。
+
+### 变更
+
+- 找到 DSH 文件树「@文件」的实现：`ctx.get('conversation').input.for(actx).insertReference(chip, span)`——**不经过 `@` 菜单**，用当前草稿的 `draftRev` 与末尾位置直接插入。
+- 面板的「插入对话」改用同一条路径：插入 `source: 'erw-workbench'`、`appearance: 'file'` 的原子引用 chip，显示为文件名，发送时由本插件的 `@` 源 `codec.serialize` 展开成条目正文。
+- 新增隐形桥 `ComposerBridge`：注册到 session 作用域的 `conversation.input.dock`，只把当前会话 id 交给 root 作用域的面板（该插槽只暴露只读 `InputZone`，无其它副作用）。
+- 投递顺序：引用 chip → 附件（旧版本回退）→ 复制引用。
+
+### 说明
+
+- chip 的 `ref` 为 `entry:<id>`；`@` 触发源（0.32.0）继续提供 `codec` 与菜单检索，两者共用同一套序列化。
+- 客户端改动需要重启 DSH。
+
 ## 0.33.0 · 2026-12-09
 
 条目一键插入对话输入框。

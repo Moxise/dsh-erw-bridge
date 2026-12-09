@@ -11,3 +11,6 @@ Thumbs.db
 
 # 本地备份
 *.bak-*
+
+# Windows 控制台设备名残留
+/CON

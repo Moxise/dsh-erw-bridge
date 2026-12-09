@@ -17,7 +17,7 @@ window.__ModuleLoader__.load({
 
     const API = '/dsh-erw-bridge/api/v1';
     /** 客户端版本：改 client.js 后必须重启 DSH（刷新页面不会重读文件），这里用于确认是否加载了新代码。 */
-    const CLIENT_VERSION = '0.33.0';
+    const CLIENT_VERSION = '0.34.0';
     const PANEL_ID = 'erw-knowledge';
     /** 右侧栏 tab 类型：kind 决定 openTab 的目标，id 决定 body 的注册键。 */
     const RIGHT_KIND = 'erw-overview';
@@ -26,6 +26,11 @@ window.__ModuleLoader__.load({
     const RAW_LIMIT = 12 * 1024 * 1024;
     /** apply 时的客户端上下文，供面板内按钮调用 layout。 */
     let clientCtx = null;
+    /**
+     * 会话作用域的输入桥：`conversation.input.dock` 是 session scope 插槽，
+     * 它的 props（InputZone）带 session，由它把当前会话 id 交给 root 作用域的面板。
+     */
+    let composerBridge = null;
 
     const KIND_LABEL = {
       idea: '灵感',
@@ -3839,9 +3844,62 @@ select.erw-select:focus, textarea.erw-work-input:focus, textarea.erw-textarea:fo
       }
     }
 
+    /**
+     * 直接插入引用 chip —— 与 DSH 文件树的「@文件」同一条路径。
+     *
+     * 文件树用的是 `ctx.get('conversation').input.for(actx).insertReference(chip, span)`，
+     * 不经过 `@` 菜单，因此不需要用户先敲触发符。span 取当前草稿的 draftRev 与末尾位置，
+     * Host 自己做阶段与版本校验，返回是否写入成功。
+     *
+     * @param entry - 目标条目
+     * @returns 是否插入成功
+     */
+    function insertEntryChip(entry) {
+      if (!entry || !clientCtx || !composerBridge) return false;
+      try {
+        const ctx = clientCtx;
+        const sessionId = composerBridge.sessionId;
+        if (!sessionId) return false;
+        const actx = ctx.sessions && typeof ctx.sessions.scope === 'function'
+          ? ctx.sessions.scope(sessionId)
+          : undefined;
+        if (!actx) return false;
+        const conversation = typeof ctx.get === 'function' ? ctx.get('conversation') : undefined;
+        const input = conversation && conversation.input && typeof conversation.input.for === 'function'
+          ? conversation.input.for(actx)
+          : undefined;
+        if (!input || typeof input.insertReference !== 'function') return false;
+        const snapshot = input.state && typeof input.state.getSnapshot === 'function'
+          ? input.state.getSnapshot()
+          : undefined;
+        if (!snapshot || snapshot.draftRev === undefined || snapshot.draftRev === null) return false;
+        if (snapshot.phase === 'adjudicating' || snapshot.phase === 'submitting') return false;
+        const draft = String(snapshot.draft ?? '');
+        const at = draft.length;
+        return input.insertReference({
+          source: 'erw-workbench',
+          ref: `entry:${entry.id || entry.path || ''}`,
+          label: entry.title || entry.name || entry.id || '工作台条目',
+          appearance: 'file',
+          clipboardText: entry.title || entry.name || entry.id || '工作台条目',
+        }, {
+          draftRev: snapshot.draftRev,
+          start: at,
+          end: at,
+        }) === true;
+      } catch {
+        return false;
+      }
+    }
+
     /** 条目 → 投递进输入框；失败时回退为复制引用。 */
     async function entryToComposer(entry, body, notify, copyFallback) {
       if (!entry) return false;
+      // 首选：直接插入 @ 引用 chip（与文件树「@文件」一致）
+      if (insertEntryChip(entry)) {
+        notify?.('已在输入框中插入引用，回车即可发送');
+        return true;
+      }
       const text = entryQuote(entry, body);
       const name = entry.title || entry.name || entry.id || '工作台条目';
       if (sendFileToComposer(name, text)) {
@@ -5066,6 +5124,21 @@ select.erw-select:focus, textarea.erw-work-input:focus, textarea.erw-textarea:fo
 
     /* ------------------------------------------------------------ 注册 */
 
+    /**
+     * 隐形桥（session 作用域）：把当前会话 id 交给 root 作用域的面板，
+     * 使面板按钮能用 `conversation.input.for(actx).insertReference()` 插入引用。
+     */
+    function ComposerBridge(props) {
+      const sessionId = props?.session?.sessionId ?? null;
+      useEffect(() => {
+        composerBridge = sessionId ? { sessionId } : null;
+        return () => {
+          composerBridge = null;
+        };
+      }, [sessionId]);
+      return null;
+    }
+
     function PanelIcon(props) {
       const size = Number(props?.size) || 18;
       return h(
@@ -5100,6 +5173,14 @@ select.erw-select:focus, textarea.erw-work-input:focus, textarea.erw-textarea:fo
         );
         ctx.slots.inject('main', () =>
           ctx.slots.register({ name: 'main', key: PANEL_ID }, ErwPanel),
+        );
+
+        /* 隐形输入桥：拿到当前会话 id，供面板「插入对话」直接插引用 chip。 */
+        ctx.slots.inject('conversation.input.dock', () =>
+          ctx.slots.register(
+            { name: 'conversation.input.dock', id: 'erw-composer-bridge', order: 90 },
+            ComposerBridge,
+          ),
         );
 
         /* 右侧栏 tab 类型：guide 卡让右侧「指南」页列出入口。 */
