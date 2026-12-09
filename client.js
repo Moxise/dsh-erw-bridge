@@ -17,7 +17,7 @@ window.__ModuleLoader__.load({
 
     const API = '/dsh-erw-bridge/api/v1';
     /** 客户端版本：改 client.js 后必须重启 DSH（刷新页面不会重读文件），这里用于确认是否加载了新代码。 */
-    const CLIENT_VERSION = '0.45.0';
+    const CLIENT_VERSION = '0.46.0';
     const PANEL_ID = 'erw-knowledge';
     /** 侧栏悬浮卡点击后希望主面板打开的视图（面板挂载时消费一次）。 */
     let pendingView = '';
@@ -348,6 +348,16 @@ select.erw-select:focus, textarea.erw-work-input:focus, textarea.erw-textarea:fo
 }
 .erw-footer-quick-actions { display: flex; align-items: center; gap: 6px; }
 .erw-footer-quick-msg { font-size: 10px; color: var(--dsw-alias-label-secondary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* 选中文字后的「引用选段」浮层 */
+.erw-pick-quote {
+  position: fixed; z-index: 4600;
+  padding: 4px 9px; border-radius: 8px; border: 1px solid transparent;
+  background: var(--dsw-alias-brand-primary, #3b82f6); color: #fff;
+  font: inherit; font-size: 11px; line-height: 16px; cursor: pointer;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, .22); white-space: nowrap;
+}
+.erw-pick-quote:hover { filter: brightness(1.06); }
 
 /* 正文小节引用按钮 */
 .erw-md-h { position: relative; }
@@ -4509,6 +4519,41 @@ select.erw-select:focus, textarea.erw-work-input:focus, textarea.erw-textarea:fo
     }
 
     /** 条目 → 插入引用 chip，并给用户一句反馈（右侧栏与左侧面板共用）。 */
+    /**
+     * 读取落在容器内的文本选区。
+     * @param container - 正文容器元素
+     * @returns { text, rect } 或 null（无选区 / 选区在容器外）
+     */
+    function readSelection(container) {
+      try {
+        const selection = window.getSelection?.();
+        if (!selection || selection.isCollapsed || selection.rangeCount === 0) return null;
+        const text = String(selection.toString() ?? '').trim();
+        if (!text) return null;
+        const range = selection.getRangeAt(0);
+        if (!container || !container.contains(range.commonAncestorContainer)) return null;
+        const rect = range.getBoundingClientRect();
+        return { text, rect };
+      } catch {
+        return null;
+      }
+    }
+
+    /** 选中文本引用：chip 只带摘要，序列化直接返回原文。 */
+    function insertSelectionChip(entry, text, report) {
+      const value = String(text ?? '').trim();
+      if (!value) {
+        report?.('no-selection');
+        return false;
+      }
+      const label = value.replace(/\s+/g, ' ').slice(0, 16);
+      return insertRefChip({
+        ref: `text:${entry?.id || ''}:${encodeURIComponent(value)}`,
+        label: `${label}…`,
+        appearance: 'file',
+      }, report);
+    }
+
     /** 条目整体引用：只插 chip，正文由发送时的序列化按路径补。 */
     function insertEntryChip(entry, report) {
       if (!entry) {
@@ -5317,6 +5362,27 @@ select.erw-select:focus, textarea.erw-work-input:focus, textarea.erw-textarea:fo
           h('div', { className: 'erw-work-empty' }, '从左侧选一条条目查看正文'));
       }
       const { main } = splitTitle(entry.title || entry.name, entry.kind);
+      const [picked, setPicked] = useState(null);
+      const mdRef = useRef(null);
+      /** 鼠标松开：若在正文里选中了文字，浮出「引用选段」。 */
+      const onBodyMouseUp = useCallback((event) => {
+        const found = readSelection(mdRef.current || event.currentTarget);
+        if (!found) {
+          setPicked(null);
+          return;
+        }
+        setPicked({
+          text: found.text,
+          left: Math.max(12, Math.min(found.rect.left + found.rect.width / 2 - 40, window.innerWidth - 120)),
+          top: Math.max(12, found.rect.top - 34),
+        });
+      }, []);
+      const quotePicked = useCallback(() => {
+        if (!picked) return;
+        if (insertSelectionChip(entry, picked.text, () => {})) notifyUser?.(`已引用选段（${picked.text.length} 字）到对话`);
+        else notifyUser?.('未能引用选段：请确认对话输入框可用');
+        setPicked(null);
+      }, [picked, entry]);
       const meta = [
         ['类型', kindLabel(entry.kind)],
         ['项目', (entry.projects ?? []).join(' / ') || '未归属'],
@@ -5362,12 +5428,25 @@ select.erw-select:focus, textarea.erw-work-input:focus, textarea.erw-textarea:fo
           ? h('div', { className: 'erw-work-note' }, '正在读取正文…')
           : body.error
             ? h('div', { className: 'erw-work-error' }, `读取失败：${body.error}`)
-            : h('div', { className: 'erw-md' }, renderMarkdown(body.text, {
+            : h('div', {
+                className: 'erw-md',
+                ref: mdRef,
+                onMouseUp: onBodyMouseUp,
+              }, renderMarkdown(body.text, {
                 onQuoteSection: (heading) => {
                   if (insertSectionChip(entry, heading, () => {})) notice?.(`已引用「${heading}」到对话`);
                   else notifyUser?.(`未能引用「${heading}」：请确认对话输入框可用`);
                 },
               })),
+        picked
+          ? h('button', {
+              type: 'button',
+              className: 'erw-pick-quote',
+              style: { left: picked.left, top: picked.top },
+              onMouseDown: (event) => event.preventDefault(),
+              onClick: quotePicked,
+            }, `引用选段（${picked.text.length} 字）`)
+          : null,
       );
     }
 
@@ -6070,6 +6149,24 @@ select.erw-select:focus, textarea.erw-work-input:focus, textarea.erw-textarea:fo
                     const data = await api(`/entry?id=${encodeURIComponent(id)}`);
                     const entry = data?.entry ?? {};
                     return entryRef(entry);
+                  }
+                  if (kind === 'text') {
+                    // ref 形如 text:<docId>:<encodeURIComponent(选中文本)>
+                    const rest = String(ref ?? '').slice('text:'.length);
+                    const cut = rest.indexOf(':');
+                    const docId = cut >= 0 ? rest.slice(0, cut) : '';
+                    const quoted = cut >= 0 ? decodeURIComponent(rest.slice(cut + 1)) : '';
+                    let head = '【知识条目片段】';
+                    if (docId) {
+                      try {
+                        const data = await api(`/entry?id=${encodeURIComponent(docId)}`);
+                        const entry = data?.entry ?? {};
+                        head = `【知识条目片段】${entry.title || docId}\n路径：${docPath(entry)}\n\n`;
+                      } catch {
+                        head = `【知识条目片段】${docId}\n\n`;
+                      }
+                    }
+                    return `${head}${quoted}`;
                   }
                   if (kind === 'section') {
                     // ref 形如 sec:<docId>:<encodeURIComponent(小节标题)>
