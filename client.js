@@ -17,7 +17,7 @@ window.__ModuleLoader__.load({
 
     const API = '/dsh-erw-bridge/api/v1';
     /** 客户端版本：改 client.js 后必须重启 DSH（刷新页面不会重读文件），这里用于确认是否加载了新代码。 */
-    const CLIENT_VERSION = '0.35.3';
+    const CLIENT_VERSION = '0.36.0';
     const PANEL_ID = 'erw-knowledge';
     /** 右侧栏 tab 类型：kind 决定 openTab 的目标，id 决定 body 的注册键。 */
     const RIGHT_KIND = 'erw-overview';
@@ -253,6 +253,27 @@ select.erw-select:focus, textarea.erw-work-input:focus, textarea.erw-textarea:fo
 .erw-work-card:hover .erw-at-btn,
 .erw-entry:hover .erw-at-btn { opacity: 1; color: var(--dsw-alias-brand-primary); border-color: var(--dsw-alias-brand-primary); }
 .erw-at-btn:hover { background: var(--dsw-alias-brand-primary, #3b82f6); color: #fff; border-color: transparent; }
+
+/* 跨面板共享控件：新建/详情表单两侧都用（NewForm 在主面板与右侧栏复用） */
+.erw-work-spacer { flex: 1; }
+.erw-work-btn { font-size: 11.5px; line-height: 20px; padding: 2px 9px; border-radius: 7px; cursor: pointer; border: 1px solid var(--dsw-alias-border-l2); background: transparent; color: var(--dsw-alias-label-primary); font-family: inherit; }
+.erw-work-btn[data-primary="true"] { border-color: var(--dsw-alias-brand-primary); color: var(--dsw-alias-brand-primary); font-weight: 600; }
+.erw-work-btn:disabled { opacity: .5; cursor: default; }
+.erw-work-filters { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.erw-work-input { font-size: 12px; padding: 5px 9px; border: 1px solid var(--dsw-alias-border-l2); border-radius: 8px; background: transparent; color: var(--dsw-alias-label-primary); outline: none; font-family: inherit; }
+.erw-work-input:focus { border-color: var(--dsw-alias-brand-primary); }
+.erw-work-select { font-size: 12px; padding: 5px 8px; border: 1px solid var(--dsw-alias-border-l2); border-radius: 8px; background-color: var(--dsw-alias-bg-layer-1); color: var(--dsw-alias-label-primary); outline: none; font-family: inherit; background-image: url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath fill='%239a9a9a' d='M0 0h10L5 6z'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 9px center; appearance: none; -webkit-appearance: none; padding-right: 26px; }
+.erw-work-detail { min-height: 0; display: flex; flex-direction: column; gap: 8px; border: 1px solid var(--dsw-alias-border-l2); border-radius: 10px; padding: 12px 14px; overflow: hidden; background: var(--dsw-alias-bg-layer-1); }
+.erw-work-detail-head { display: flex; align-items: flex-start; gap: 8px; }
+.erw-work-detail-title { flex: 1; min-width: 0; font-size: 15px; font-weight: 700; line-height: 1.4; }
+.erw-work-meta { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 4px 12px; font-size: 11px; color: var(--dsw-alias-label-secondary); }
+.erw-work-meta b { font-weight: 600; color: var(--dsw-alias-label-primary); }
+.erw-work-tags { display: flex; flex-wrap: wrap; gap: 4px; }
+.erw-work-tag { font-size: 10px; padding: 1px 6px; border-radius: 4px; background: var(--dsw-alias-bg-layer-2, rgba(127,127,127,.14)); color: var(--dsw-alias-label-secondary); }
+.erw-work-actions { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.erw-work-note { font-size: 11px; color: var(--dsw-alias-label-secondary); }
+.erw-work-error { font-size: 11.5px; color: var(--dsw-alias-state-error-primary); }
+.erw-work-empty { flex: 1; display: flex; align-items: center; justify-content: center; font-size: 12px; color: var(--dsw-alias-label-secondary); }
 `;
 
     const PANEL_CSS = `
@@ -375,6 +396,10 @@ select.erw-select:focus, textarea.erw-work-input:focus, textarea.erw-textarea:fo
       const [view, setView] = useState('tree');
       const [file, setFile] = useState(null);
       const [fileTab, setFileTab] = useState('text');
+      const [newOpen, setNewOpen] = useState(false);
+      const [newBusy, setNewBusy] = useState(false);
+      const [newForm, setNewForm] = useState({ kind: 'note', name: '', category: '方法', project: '', body: '' });
+      const [newNotice, setNewNotice] = useState('');
       const [summary, setSummary] = useState(null);
       const [summaryError, setSummaryError] = useState('');
       const [analysis, setAnalysis] = useState(null);
@@ -429,6 +454,35 @@ select.erw-select:focus, textarea.erw-work-input:focus, textarea.erw-textarea:fo
         window.clearTimeout(timer.current);
         timer.current = window.setTimeout(() => setNotice(''), 2400);
       }, []);
+
+      /** 右侧栏新建条目：与主面板同一套 /capture 接口与新表单组件。 */
+      const submitNewEntry = useCallback(async () => {
+        setNewBusy(true);
+        setNewNotice('');
+        try {
+          if (!newForm.name.trim() && !newForm.body.trim()) throw new Error('至少填写名称或正文');
+          const data = await api('/capture', {
+            method: 'POST',
+            headers: { 'content-type': 'application/json' },
+            body: JSON.stringify({
+              kind: newForm.kind,
+              name: newForm.name.trim(),
+              category: newForm.kind === 'note' ? newForm.category : '',
+              project: newForm.project,
+              body: newForm.body,
+            }),
+          });
+          if (!data.written) throw new Error(data.error || data.hint || '未写入');
+          setNewNotice(`已写入：${data.title || data.id}`);
+          setNewForm({ kind: 'note', name: '', category: '方法', project: '', body: '' });
+          setNewOpen(false);
+          loadAnalysis();
+        } catch (error) {
+          setNewNotice(friendlyError(error));
+        } finally {
+          setNewBusy(false);
+        }
+      }, [newForm, loadAnalysis]);
 
       /* 让条目卡片上的「@条目」按钮借用本面板的提示位。 */
       useEffect(() => {
@@ -1227,6 +1281,16 @@ select.erw-select:focus, textarea.erw-work-input:focus, textarea.erw-textarea:fo
             onClick: () => { setMode('tree'); setView('tree'); },
           }, '浏览'),
         ),
+        h('button', {
+          type: 'button',
+          className: 'erw-chip',
+          'data-active': String(newOpen),
+          title: '新建知识条目',
+          onClick: () => {
+            setNewNotice('');
+            setNewOpen((prev) => !prev);
+          },
+        }, '新建'),
         h(
           'div',
           { className: 'erw-stats' },
@@ -1238,7 +1302,17 @@ select.erw-select:focus, textarea.erw-work-input:focus, textarea.erw-textarea:fo
           h('span', null, statsText),
           h('span', { className: 'erw-root', title: rootPath || undefined }, rootName || 'Workspace'),
         ),
-        view === 'file' && file
+        newOpen
+          ? h(NewForm, {
+              form: newForm,
+              setForm: setNewForm,
+              projects: (analysis?.projects ?? []).map((item) => item.name),
+              notice: newNotice,
+              busy: newBusy,
+              onSubmit: submitNewEntry,
+              onCancel: () => setNewOpen(false),
+            })
+          : view === 'file' && file
           ? h(
               'div',
               { className: 'erw-preview' },
@@ -3401,14 +3475,6 @@ select.erw-select:focus, textarea.erw-work-input:focus, textarea.erw-textarea:fo
 .erw-work-title { font-size: 15px; font-weight: 700; }
 .erw-work-ver { font-size: 10px; color: var(--dsw-alias-label-secondary); opacity: .75; }
 .erw-work-stat { font-size: 11.5px; color: var(--dsw-alias-label-secondary); font-variant-numeric: tabular-nums; }
-.erw-work-spacer { flex: 1; }
-.erw-work-btn { font-size: 11.5px; line-height: 20px; padding: 2px 9px; border-radius: 7px; cursor: pointer; border: 1px solid var(--dsw-alias-border-l2); background: transparent; color: var(--dsw-alias-label-primary); font-family: inherit; }
-.erw-work-btn[data-primary="true"] { border-color: var(--dsw-alias-brand-primary); color: var(--dsw-alias-brand-primary); font-weight: 600; }
-.erw-work-btn:disabled { opacity: .5; cursor: default; }
-.erw-work-filters { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
-.erw-work-input { font-size: 12px; padding: 5px 9px; border: 1px solid var(--dsw-alias-border-l2); border-radius: 8px; background: transparent; color: var(--dsw-alias-label-primary); outline: none; font-family: inherit; }
-.erw-work-input:focus { border-color: var(--dsw-alias-brand-primary); }
-.erw-work-select { font-size: 12px; padding: 5px 8px; border: 1px solid var(--dsw-alias-border-l2); border-radius: 8px; background-color: var(--dsw-alias-bg-layer-1); color: var(--dsw-alias-label-primary); outline: none; font-family: inherit; background-image: url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath fill='%239a9a9a' d='M0 0h10L5 6z'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 9px center; appearance: none; -webkit-appearance: none; padding-right: 26px; }
 .erw-work-chip { font-size: 11px; line-height: 18px; padding: 2px 10px; border: 1px solid transparent; border-radius: 999px; background: rgba(127,127,127,.10); color: var(--dsw-alias-label-secondary); cursor: pointer; font-family: inherit; white-space: nowrap; transition: background .12s ease, color .12s ease, border-color .12s ease; }
 .erw-work-chip:hover { color: var(--dsw-alias-label-primary); background: rgba(127,127,127,.18); }
 .erw-work-chip[data-active="true"] { color: #fff; border-color: #3b82f6; background: #3b82f6; font-weight: 500; }
@@ -3427,17 +3493,6 @@ select.erw-select:focus, textarea.erw-work-input:focus, textarea.erw-textarea:fo
 .erw-entry-cat { padding: 0 5px; border-radius: 4px; border: 1px solid var(--dsw-alias-border-l2); }
 .erw-pill { display: inline-flex; align-items: baseline; gap: 4px; font-size: 10px; padding: 2px 7px; border-radius: 999px; border: 1px solid var(--dsw-alias-border-l2); color: var(--dsw-alias-label-secondary); white-space: nowrap; }
 .erw-pill b { font-weight: 600; color: var(--dsw-alias-label-primary); font-variant-numeric: tabular-nums; }
-.erw-work-detail { min-height: 0; display: flex; flex-direction: column; gap: 8px; border: 1px solid var(--dsw-alias-border-l2); border-radius: 10px; padding: 12px 14px; overflow: hidden; background: var(--dsw-alias-bg-layer-1); }
-.erw-work-detail-head { display: flex; align-items: flex-start; gap: 8px; }
-.erw-work-detail-title { flex: 1; min-width: 0; font-size: 15px; font-weight: 700; line-height: 1.4; }
-.erw-work-meta { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 4px 12px; font-size: 11px; color: var(--dsw-alias-label-secondary); }
-.erw-work-meta b { font-weight: 600; color: var(--dsw-alias-label-primary); }
-.erw-work-tags { display: flex; flex-wrap: wrap; gap: 4px; }
-.erw-work-tag { font-size: 10px; padding: 1px 6px; border-radius: 4px; background: var(--dsw-alias-bg-layer-2, rgba(127,127,127,.14)); color: var(--dsw-alias-label-secondary); }
-.erw-work-actions { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
-.erw-work-note { font-size: 11px; color: var(--dsw-alias-label-secondary); }
-.erw-work-error { font-size: 11.5px; color: var(--dsw-alias-state-error-primary); }
-.erw-work-empty { flex: 1; display: flex; align-items: center; justify-content: center; font-size: 12px; color: var(--dsw-alias-label-secondary); }
 .erw-work-append { display: flex; flex-direction: column; gap: 5px; border-top: 1px solid var(--dsw-alias-border-l2); padding-top: 8px; }
 .erw-work-body { flex: 1; min-height: 0; display: grid; grid-template-columns: 104px minmax(0, 1fr); gap: 12px; }
 .erw-work-rail { display: flex; flex-direction: column; gap: 2px; padding-right: 8px; border-right: 1px solid var(--dsw-alias-border-l2); }
@@ -4638,7 +4693,7 @@ select.erw-select:focus, textarea.erw-work-input:focus, textarea.erw-textarea:fo
 
     /** 详情：元信息表格 + Markdown 正文 + 复制/追加。 */
     function WorkDetail(props) {
-      const { entry, body, appendText, setAppendText, onSubmitAppend, onCopy, onInsert, notice, busy } = props;
+      const { entry, body, onCopy, onInsert, notice } = props;
       if (!entry) {
         return h('div', { className: 'erw-work-detail' },
           h('div', { className: 'erw-work-empty' }, '从左侧选一条条目查看正文'));
@@ -4690,25 +4745,6 @@ select.erw-select:focus, textarea.erw-work-input:focus, textarea.erw-textarea:fo
           : body.error
             ? h('div', { className: 'erw-work-error' }, `读取失败：${body.error}`)
             : h('div', { className: 'erw-md' }, renderMarkdown(body.text)),
-        h(
-          'div',
-          { className: 'erw-work-append' },
-          h('textarea', {
-            className: 'erw-work-input',
-            rows: 3,
-            value: appendText,
-            placeholder: entry.id ? '追加一段 Markdown 到这条目（写入后立即生效）…' : '该条目没有 id（索引外的文件），无法追加',
-            disabled: !entry.id,
-            onChange: (event) => setAppendText(event.target.value),
-            style: { resize: 'vertical', width: '100%', boxSizing: 'border-box', fontFamily: 'inherit' },
-          }),
-          h(
-            'div',
-            { className: 'erw-work-actions' },
-            h('button', { type: 'button', className: 'erw-work-btn', 'data-primary': 'true', onClick: onSubmitAppend, disabled: !entry.id || busy || !appendText.trim() }, busy ? '写入中…' : '追加到本条'),
-            notice ? h('span', { className: 'erw-work-note' }, notice) : null,
-          ),
-        ),
       );
     }
 
@@ -4728,7 +4764,6 @@ select.erw-select:focus, textarea.erw-work-input:focus, textarea.erw-textarea:fo
       const [sort, setSort] = useState('updated');
       const [selected, setSelected] = useState(null);
       const [body, setBody] = useState({ loading: false, text: '', error: '' });
-      const [appendText, setAppendText] = useState('');
       const [busy, setBusy] = useState(false);
       const [notice, setNotice] = useState('');
       const [newOpen, setNewOpen] = useState(false);
@@ -4850,7 +4885,6 @@ select.erw-select:focus, textarea.erw-work-input:focus, textarea.erw-textarea:fo
 
       const openEntry = useCallback(async (entry) => {
         setSelected(entry);
-        setAppendText('');
         setBody({ loading: true, text: '', error: '' });
         try {
           const params = new URLSearchParams({ path: docPath(entry) });
@@ -4890,26 +4924,6 @@ select.erw-select:focus, textarea.erw-work-input:focus, textarea.erw-textarea:fo
       const insertFromDetail = useCallback(async (entry, bodyText) => {
         await entryToComposer(entry, bodyText ?? '', flash, (value) => copy(value, '条目引用'));
       }, [copy, flash]);
-
-      const submitAppend = useCallback(async () => {
-        if (!selected?.id || !appendText.trim()) return;
-        setBusy(true);
-        try {
-          const data = await api('/append', {
-            method: 'POST',
-            headers: { 'content-type': 'application/json' },
-            body: JSON.stringify({ kind: selected.kind, doc_id: selected.id, body: appendText.trim() }),
-          });
-          if (!data.written) throw new Error(data.error || '追加失败');
-          setAppendText('');
-          flash('已追加');
-          await openEntry(selected);
-        } catch (err) {
-          flash(friendlyError(err));
-        } finally {
-          setBusy(false);
-        }
-      }, [selected, appendText, openEntry, flash]);
 
       const submitNew = useCallback(async () => {
         setBusy(true);
@@ -5110,13 +5124,9 @@ select.erw-select:focus, textarea.erw-work-input:focus, textarea.erw-textarea:fo
                       h(WorkDetail, {
                         entry: selected,
                         body,
-                        appendText,
-                        setAppendText,
-                        onSubmitAppend: submitAppend,
                         onCopy: copy,
                         onInsert: insertFromDetail,
                         notice,
-                        busy,
                       }),
                     ),
                   ),

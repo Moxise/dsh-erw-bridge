@@ -20,12 +20,14 @@
 | 条目卡片 | `WorkRow`（`.erw-work-card`） | `EntryRow`（`.erw-entry`） |
 | 注入的样式表 | `WORK_CSS`（+ `UI_CSS`、`MD_CSS`） | `DASH_CSS`（+ `UI_CSS`、`MD_CSS`） |
 | 条目引用入口 | 卡片行内「@」 | 卡片行内「@」 |
+| 新建条目 | 顶部「新建」→ `NewForm` | 顶部「新建」→ `NewForm` |
+| 追加正文 | 已取消 | 已取消 |
 | 项目卡片 | `WorkProjects`（`.erw-work-project`） | `ProjectCard`（`.erw-pcard`） |
 
 落地规则：
 
-1. **共享视觉放 `UI_CSS`**：两侧都注入，控件基础样式只写一份；`WORK_CSS` / `DASH_CSS` 只放单侧专用布局。
-2. **共享逻辑抽模块级函数**：引用文本（`entryQuote`）、路径归一（`docPath`）、插入引用（`insertEntryChip`）等两侧共用，不各写一份。
+1. **共享视觉放 `UI_CSS`**：两侧都注入，控件基础样式只写一份；`WORK_CSS` / `DASH_CSS` 只放单侧专用布局。表单控件（`.erw-work-btn` / `-input` / `-select` / `-detail` / `-actions` / `-note`）已归入 `UI_CSS`，正是为了两侧复用同一个 `NewForm`。
+2. **共享逻辑抽模块级函数**：引用文本（`entryQuote`）、路径归一（`docPath`）、插入引用（`insertEntryChip`）、新建表单（`NewForm`）等两侧共用，不各写一份。
 3. **交付前两侧对照**：功能入口、样式中断（是否回落成浏览器原生样式）、交互（点击/悬停/键盘）三项都要在两边核过。
 
 ## 二、Token
