@@ -17,7 +17,7 @@ window.__ModuleLoader__.load({
 
     const API = '/dsh-erw-bridge/api/v1';
     /** 客户端版本：改 client.js 后必须重启 DSH（刷新页面不会重读文件），这里用于确认是否加载了新代码。 */
-    const CLIENT_VERSION = '0.37.0';
+    const CLIENT_VERSION = '0.37.1';
     const PANEL_ID = 'erw-knowledge';
     /** 右侧栏 tab 类型：kind 决定 openTab 的目标，id 决定 body 的注册键。 */
     const RIGHT_KIND = 'erw-overview';
@@ -43,6 +43,26 @@ window.__ModuleLoader__.load({
       summary: '总结',
       literature: '文献',
       other: '其他',
+    };
+    /**
+     * 「@」引用按钮的内联样式。
+     * 卡片可能渲染在不同样式表作用域下（主面板 WORK_CSS / 右侧栏 DASH_CSS），
+     * 那份样式一旦没注入就会退化成浏览器原生按钮，所以这里内联兜底；
+     * hover 高亮仍由 UI_CSS 的 .erw-at-btn:hover 负责。
+     */
+    const AT_BTN_STYLE = {
+      flex: '0 0 auto',
+      font: 'inherit',
+      fontSize: 10,
+      lineHeight: '14px',
+      padding: '1px 7px',
+      borderRadius: 999,
+      border: '1px solid var(--dsw-alias-border-l2, rgba(127,127,127,.32))',
+      background: 'transparent',
+      color: 'var(--dsw-alias-label-secondary, rgba(127,127,127,.9))',
+      cursor: 'pointer',
+      opacity: 0.7,
+      fontFamily: 'inherit',
     };
     const KIND_ORDER = ['note', 'experiment', 'journal', 'summary', 'idea', 'literature', 'milestone'];
     const CATEGORIES = ['方法', '原理', '模型', '架构', '数据集'];
@@ -1925,6 +1945,8 @@ select.erw-select:focus, textarea.erw-work-input:focus, textarea.erw-textarea:fo
           h('button', {
             type: 'button',
             className: 'erw-at-btn',
+            // 内联保底：不依赖样式表是否注入，避免退化成浏览器原生按钮
+            style: AT_BTN_STYLE,
             title: '插入引用到对话（与文件树的 @文件 相同）',
             'aria-label': '插入引用到对话',
             onClick: (event) => {
@@ -4702,6 +4724,8 @@ select.erw-select:focus, textarea.erw-work-input:focus, textarea.erw-textarea:fo
           h('button', {
             type: 'button',
             className: 'erw-at-btn',
+            // 内联保底：不依赖样式表是否注入，避免退化成浏览器原生按钮
+            style: AT_BTN_STYLE,
             title: '插入引用到对话（与文件树的 @文件 相同）',
             'aria-label': '插入引用到对话',
             onClick: (event) => {
