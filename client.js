@@ -17,7 +17,7 @@ window.__ModuleLoader__.load({
 
     const API = '/dsh-erw-bridge/api/v1';
     /** 客户端版本：改 client.js 后必须重启 DSH（刷新页面不会重读文件），这里用于确认是否加载了新代码。 */
-    const CLIENT_VERSION = '0.36.1';
+    const CLIENT_VERSION = '0.36.2';
     const PANEL_ID = 'erw-knowledge';
     /** 右侧栏 tab 类型：kind 决定 openTab 的目标，id 决定 body 的注册键。 */
     const RIGHT_KIND = 'erw-overview';
@@ -3961,26 +3961,47 @@ select.erw-select:focus, textarea.erw-work-input:focus, textarea.erw-textarea:fo
      * @param entry - 目标条目
      * @returns 是否插入成功
      */
-    function insertEntryChip(entry) {
-      if (!entry || !clientCtx || !composerBridge) return false;
+    function insertEntryChip(entry, report) {
+      if (!entry || !clientCtx) {
+        report?.('no-client');
+        return false;
+      }
       try {
         const ctx = clientCtx;
-        const sessionId = composerBridge.sessionId;
-        if (!sessionId) return false;
+        // 面板页没有输入框时，用最近一次渲染过输入框的会话。
+        const sessionId = composerBridge?.sessionId || readLastSession();
+        if (!sessionId) {
+          report?.('no-session');
+          return false;
+        }
         const actx = ctx.sessions && typeof ctx.sessions.scope === 'function'
           ? ctx.sessions.scope(sessionId)
           : undefined;
-        if (!actx) return false;
-        const conversation = typeof ctx.get === 'function' ? ctx.get('conversation') : undefined;
+        if (!actx) {
+          report?.('session-closed');
+          return false;
+        }
+        // conversation 是会话作用域服务：先问会话上下文，再退回根上下文。
+        const conversation = (typeof actx.get === 'function' ? actx.get('conversation') : undefined)
+          || (typeof ctx.get === 'function' ? ctx.get('conversation') : undefined);
         const input = conversation && conversation.input && typeof conversation.input.for === 'function'
           ? conversation.input.for(actx)
           : undefined;
-        if (!input || typeof input.insertReference !== 'function') return false;
+        if (!input || typeof input.insertReference !== 'function') {
+          report?.('no-input');
+          return false;
+        }
         const snapshot = input.state && typeof input.state.getSnapshot === 'function'
           ? input.state.getSnapshot()
           : undefined;
-        if (!snapshot || snapshot.draftRev === undefined || snapshot.draftRev === null) return false;
-        if (snapshot.phase === 'adjudicating' || snapshot.phase === 'submitting') return false;
+        if (!snapshot || snapshot.draftRev === undefined || snapshot.draftRev === null) {
+          report?.('no-snapshot');
+          return false;
+        }
+        if (snapshot.phase === 'adjudicating' || snapshot.phase === 'submitting') {
+          report?.('busy');
+          return false;
+        }
         const draft = String(snapshot.draft ?? '');
         const at = draft.length;
         return input.insertReference({
@@ -4000,13 +4021,24 @@ select.erw-select:focus, textarea.erw-work-input:focus, textarea.erw-textarea:fo
     }
 
     /** 条目 → 插入引用 chip，并给用户一句反馈（右侧栏与左侧面板共用）。 */
+    /** 各失败原因对应的人话，避免用户只看到「插入失败」。 */
+    const CHIP_FAIL_REASON = {
+      'no-client': '插件尚未就绪',
+      'no-session': '还没有可用的会话：先在对话页发一次消息，再回来引用',
+      'session-closed': '上次的会话已关闭：请到对话页切换或新建一个会话',
+      'no-input': '当前 DSH 版本没有开放的输入框接口',
+      'no-snapshot': '输入框状态尚未就绪',
+      'busy': '输入框正在发送中，稍后再试',
+    };
+
     function quoteEntryToChat(entry) {
       if (!entry) return false;
-      if (insertEntryChip(entry)) {
-        notifyUser?.('已在输入框中插入引用，回车即可发送');
+      let reason = '';
+      if (insertEntryChip(entry, (why) => { reason = why; })) {
+        notifyUser?.('已在输入框中插入引用，切到对话页回车即可发送');
         return true;
       }
-      notifyUser?.('未能插入引用：请确认当前有打开的会话，且 DSH 版本支持该接口');
+      notifyUser?.(`未能插入引用：${CHIP_FAIL_REASON[reason] || '未知原因'}`);
       return false;
     }
 
@@ -5250,11 +5282,30 @@ select.erw-select:focus, textarea.erw-work-input:focus, textarea.erw-textarea:fo
       const sessionId = props?.session?.sessionId ?? null;
       useEffect(() => {
         composerBridge = sessionId ? { sessionId } : null;
+        // 面板页占满主区域时输入框不渲染，桥会卸掉；把最近会话记下来供其回退。
+        if (sessionId) rememberLastSession(sessionId);
         return () => {
           composerBridge = null;
         };
       }, [sessionId]);
       return null;
+    }
+
+    /** 最近一次渲染过输入框的会话（localStorage，跨面板页可用）。 */
+    const LAST_SESSION_KEY = 'erw:lastSession';
+    function rememberLastSession(sessionId) {
+      try {
+        window.localStorage.setItem(LAST_SESSION_KEY, String(sessionId));
+      } catch {
+        // 隐私模式等写入失败时忽略。
+      }
+    }
+    function readLastSession() {
+      try {
+        return window.localStorage.getItem(LAST_SESSION_KEY) || '';
+      } catch {
+        return '';
+      }
     }
 
     function PanelIcon(props) {
