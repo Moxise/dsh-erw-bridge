@@ -17,7 +17,7 @@ window.__ModuleLoader__.load({
 
     const API = '/dsh-erw-bridge/api/v1';
     /** 客户端版本：改 client.js 后必须重启 DSH（刷新页面不会重读文件），这里用于确认是否加载了新代码。 */
-    const CLIENT_VERSION = '0.43.3';
+    const CLIENT_VERSION = '0.44.0';
     const PANEL_ID = 'erw-knowledge';
     /** 侧栏悬浮卡点击后希望主面板打开的视图（面板挂载时消费一次）。 */
     let pendingView = '';
@@ -858,21 +858,6 @@ select.erw-select:focus, textarea.erw-work-input:focus, textarea.erw-textarea:fo
         }
       }, [activeRoot]);
 
-      /** 会话工作区命中某个已绑定的项目目录时，自动打开该项目（每个会话只跳一次）。 */
-      const autoJumped = useRef('');
-      useEffect(() => {
-        if (!cwd) return;
-        if (autoJumped.current === cwd) return;
-        const name = projectOfCwd(cwd, projectDirs.dirs ?? {});
-        if (!name) return;
-        if (mode === 'project' && project?.name === name) {
-          autoJumped.current = cwd;
-          return;
-        }
-        autoJumped.current = cwd;
-        openProjectDetail({ name });
-      }, [cwd, projectDirs.dirs, mode, project?.name, openProjectDetail]);
-
       const openProjectItem = useCallback((item) => {
         const root = analysis?.rootPath || activeRoot;
         const relative = String(item.path ?? '').replace(/^\/+/, '');
@@ -1569,8 +1554,6 @@ select.erw-select:focus, textarea.erw-work-input:focus, textarea.erw-textarea:fo
                 loading: analysisLoading,
                 error: analysisError,
                 rootState,
-                sessionCwd: cwd,
-                dirs: projectDirs.dirs ?? {},
                 onOpenProject: openProjectDetail,
                 onOpenSettings: openSettings,
                 onReload: loadAnalysis,
@@ -2462,7 +2445,7 @@ select.erw-select:focus, textarea.erw-work-input:focus, textarea.erw-textarea:fo
      * 右侧内容区。宽屏用多栏网格，窄屏回退单列。筛选条件对全部分区生效。
      */
     function DashboardView(props) {
-      const { analysis, loading, error, rootState, sessionCwd, dirs = {}, onOpenProject, onOpenSettings, onReload, onOpenEntry } = props;
+      const { analysis, loading, error, rootState, onOpenProject, onOpenSettings, onReload, onOpenEntry } = props;
       const [range, setRange] = useState('all');
       const [kind, setKind] = useState('all');
       const [project, setProject] = useState('all');
@@ -2796,21 +2779,6 @@ select.erw-select:focus, textarea.erw-work-input:focus, textarea.erw-textarea:fo
       const projectsView = h(
         'div',
         { className: 'erw-dash-col' },
-        sessionCwd
-          ? h(
-              'div',
-              { className: 'erw-work-note', title: sessionCwd },
-              `当前会话工作区：${sessionCwd}　→　${projectOfCwd(sessionCwd, dirs) ? `已定位「${projectOfCwd(sessionCwd, dirs)}」` : '未匹配任何已绑定目录'}`,
-              projectOfCwd(sessionCwd, dirs)
-                ? h('button', {
-                    type: 'button',
-                    className: 'erw-chip',
-                    style: { marginLeft: 8 },
-                    onClick: () => onOpenProject({ name: projectOfCwd(sessionCwd, dirs) }),
-                  }, '打开该项目')
-                : null,
-            )
-          : null,
         projectRows.length
           ? projectRows.map((row) => h(ProjectCard, { key: row.key, row, max: projectMax, onOpen: () => onOpenProject(row.project) }))
           : h('div', { className: 'erw-empty' }, '暂无项目'),
@@ -3973,8 +3941,6 @@ select.erw-select:focus, textarea.erw-work-input:focus, textarea.erw-textarea:fo
 .erw-work-main { min-width: 0; min-height: 0; display: flex; flex-direction: column; gap: 8px; }
 .erw-work-entries { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 8px; }
 .erw-work-analysis { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; padding-right: 2px; }
-.erw-work-projects-wrap { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 6px; }
-.erw-work-projects-wrap .erw-work-grid { flex: 1; min-height: 0; }
 .erw-work-grid { flex: 1; min-height: 0; overflow-y: auto; display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 8px; align-content: start; padding-right: 2px; }
 .erw-work-project { display: flex; flex-direction: column; gap: 6px; border: 1px solid var(--dsw-alias-border-l2); border-radius: 9px; background: var(--dsw-alias-bg-layer-1); padding: 9px 10px; }
 .erw-work-project-head { display: flex; align-items: baseline; gap: 8px; width: 100%; padding: 0; border: none; background: transparent; color: var(--dsw-alias-label-primary); font: inherit; text-align: left; cursor: pointer; }
@@ -4593,27 +4559,6 @@ select.erw-select:focus, textarea.erw-work-input:focus, textarea.erw-textarea:fo
       return lines.join('\n');
     }
 
-    /** 路径归一：统一分隔符、去尾斜杠、忽略大小写，用于比对工作区与会话目录。 */
-    function samePath(a, b) {
-      const norm = (value) => String(value ?? '').replace(/\\/g, '/').replace(/\/+$/, '').toLowerCase();
-      const left = norm(a);
-      return left !== '' && left === norm(b);
-    }
-
-    /**
-     * 会话目录 → 绑定了该目录的项目名。
-     * @param cwd - 会话工作区路径
-     * @param dirs - 项目名到绑定目录列表的映射（来自 /settings 的 projectDirs）
-     * @returns 命中的项目名，未命中返回空串
-     */
-    function projectOfCwd(cwd, dirs) {
-      if (!cwd || !dirs) return '';
-      for (const [name, list] of Object.entries(dirs)) {
-        if (Array.isArray(list) && list.some((dir) => samePath(dir, cwd))) return name;
-      }
-      return '';
-    }
-
     /** 条目 → 引用文本（元信息 + 正文）。 */
     function entryQuote(entry, body) {
       if (!entry) return '';
@@ -5145,26 +5090,7 @@ select.erw-select:focus, textarea.erw-work-input:focus, textarea.erw-textarea:fo
       }).sort((a, b) => b.count - a.count);
       const max = Math.max(1, ...rows.map((row) => row.count));
 
-      const matched = props.sessionCwd ? projectOfCwd(props.sessionCwd, dirs) : '';
       return h(
-        'div',
-        { className: 'erw-work-projects-wrap' },
-        props.sessionCwd
-          ? h(
-              'div',
-              { className: 'erw-work-note', title: props.sessionCwd },
-              `当前会话工作区：${props.sessionCwd}　→　${matched ? `已定位「${matched}」` : '未匹配任何已绑定目录'}`,
-              matched
-                ? h('button', {
-                    type: 'button',
-                    className: 'erw-chip',
-                    style: { marginLeft: 8 },
-                    onClick: () => props.onOpenProject?.({ name: matched }),
-                  }, '打开该项目')
-                : null,
-            )
-          : null,
-        h(
         'div',
         { className: 'erw-work-grid' },
         rows.length
@@ -5211,7 +5137,6 @@ select.erw-select:focus, textarea.erw-work-input:focus, textarea.erw-textarea:fo
               );
             })
           : h('div', { className: 'erw-work-empty' }, '暂无项目'),
-        ),
       );
     }
 
@@ -5454,38 +5379,6 @@ select.erw-select:focus, textarea.erw-work-input:focus, textarea.erw-textarea:fo
         setView('entries');
       }, []);
 
-      /**
-       * 会话工作区命中已绑定项目目录时，自动切到该项目的条目。
-       * 面板是全局的（root scope），切换会话不会让它重新挂载，
-       * 所以这里持续轻量轮询：只有会话或工作区变化时才重新匹配。
-       */
-      const autoJumped = useRef('');
-      const lastSession = useRef('');
-      const [sessionCwd, setSessionCwd] = useState('');
-      useEffect(() => {
-        const attempt = () => {
-          const sessionId = composerBridge?.sessionId || readLastSession();
-          if (!sessionId) return;
-          let cwd = '';
-          try {
-            const snapshot = clientCtx?.sessions?.list?.getSnapshot?.();
-            cwd = snapshot?.byId?.[sessionId]?.cwd ?? '';
-          } catch {
-            cwd = '';
-          }
-          if (sessionId === lastSession.current && cwd === sessionCwd) return;
-          lastSession.current = sessionId;
-          setSessionCwd(cwd);
-          if (!cwd || autoJumped.current === cwd) return;
-          const name = projectOfCwd(cwd, projectDirs.dirs ?? {});
-          if (!name) return;
-          autoJumped.current = cwd;
-          focusProject({ name });
-        };
-        attempt();
-        const timer = window.setInterval(attempt, 1200);
-        return () => window.clearInterval(timer);
-      }, [projectDirs.dirs, focusProject, sessionCwd]);
 
       const openEntry = useCallback(async (entry) => {
         setSelected(entry);
@@ -5655,7 +5548,6 @@ select.erw-select:focus, textarea.erw-work-input:focus, textarea.erw-textarea:fo
                     entries,
                     onOpenProject: focusProject,
                     dirs: projectDirs.dirs ?? {},
-                    sessionCwd,
                     statusRows: dirStatusRows,
                     candidates: projectDirs.candidates ?? [],
                     busy: dirBusy,
