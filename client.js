@@ -17,7 +17,7 @@ window.__ModuleLoader__.load({
 
     const API = '/dsh-erw-bridge/api/v1';
     /** 客户端版本：改 client.js 后必须重启 DSH（刷新页面不会重读文件），这里用于确认是否加载了新代码。 */
-    const CLIENT_VERSION = '0.46.2';
+    const CLIENT_VERSION = '0.47.0';
     const PANEL_ID = 'erw-knowledge';
     /** 侧栏悬浮卡点击后希望主面板打开的视图（面板挂载时消费一次）。 */
     let pendingView = '';
@@ -348,6 +348,21 @@ select.erw-select:focus, textarea.erw-work-input:focus, textarea.erw-textarea:fo
 }
 .erw-footer-quick-actions { display: flex; align-items: center; gap: 6px; }
 .erw-footer-quick-msg { font-size: 10px; color: var(--dsw-alias-label-secondary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* 选中文字的右键菜单 */
+.erw-sel-menu {
+  position: fixed; z-index: 4700; min-width: 132px;
+  display: flex; flex-direction: column; padding: 4px;
+  border: 1px solid var(--dsw-alias-border-l2); border-radius: 10px;
+  background: var(--dsw-alias-bg-overlay, var(--dsw-alias-bg-layer-1, #fff));
+  box-shadow: 0 10px 28px rgba(0, 0, 0, .22);
+}
+.erw-sel-item {
+  display: block; width: 100%; padding: 5px 10px; box-sizing: border-box;
+  border: none; border-radius: 6px; background: transparent; text-align: left;
+  color: var(--dsw-alias-label-primary); font: inherit; font-size: 12px; cursor: pointer;
+}
+.erw-sel-item:hover { background: var(--dsw-alias-bg-layer-2, rgba(127, 127, 127, .14)); }
 
 /* 选中文字后的「引用选段」浮层 */
 .erw-pick-quote {
@@ -5380,6 +5395,48 @@ select.erw-select:focus, textarea.erw-work-input:focus, textarea.erw-textarea:fo
         setPicked(null);
       }, [picked, entry]);
 
+      // 右键菜单：选中文字后提供「引用到对话」，同时保留复制
+      const [menu, setMenu] = useState(null);
+      const onBodyContextMenu = useCallback((event) => {
+        const found = readSelection(mdRef.current || event.currentTarget);
+        if (!found) return; // 无选区时保留浏览器原生菜单
+        event.preventDefault();
+        setPicked(null);
+        setMenu({
+          text: found.text,
+          x: Math.max(8, Math.min(event.clientX, window.innerWidth - 180)),
+          y: Math.max(8, Math.min(event.clientY, window.innerHeight - 90)),
+        });
+      }, []);
+      const closeMenu = useCallback(() => setMenu(null), []);
+      const menuQuote = useCallback(() => {
+        if (!menu) return;
+        if (insertSelectionChip(entry, menu.text, () => {})) notifyUser?.(`已引用选段（${menu.text.length} 字）到对话`);
+        else notifyUser?.('未能引用选段：请确认对话输入框可用');
+        setMenu(null);
+      }, [menu, entry]);
+      const menuCopy = useCallback(async () => {
+        if (!menu) return;
+        try {
+          await navigator.clipboard.writeText(menu.text);
+          notifyUser?.('选段已复制');
+        } catch {
+          notifyUser?.('复制失败，请用 Ctrl+C');
+        }
+        setMenu(null);
+      }, [menu]);
+      useEffect(() => {
+        if (!menu) return undefined;
+        const onDown = () => setMenu(null);
+        const onKey = (event) => { if (event.key === 'Escape') setMenu(null); };
+        window.addEventListener('mousedown', onDown);
+        window.addEventListener('keydown', onKey);
+        return () => {
+          window.removeEventListener('mousedown', onDown);
+          window.removeEventListener('keydown', onKey);
+        };
+      }, [menu]);
+
       if (!entry) {
         return h('div', { className: 'erw-work-detail' },
           h('div', { className: 'erw-work-empty' }, '从左侧选一条条目查看正文'));
@@ -5399,6 +5456,17 @@ select.erw-select:focus, textarea.erw-work-input:focus, textarea.erw-textarea:fo
         if (entry.year) meta.push(['年份', entry.year]);
         if (entry.doi) meta.push(['DOI', entry.doi]);
       }
+      const quoteMenu = menu
+        ? h('div', {
+            className: 'erw-sel-menu',
+            style: { left: menu.x, top: menu.y },
+            onMouseDown: (event) => event.stopPropagation(),
+          },
+          h('button', { type: 'button', className: 'erw-sel-item', onClick: menuQuote }, '引用到对话'),
+          h('button', { type: 'button', className: 'erw-sel-item', onClick: menuCopy }, '复制'),
+        )
+        : null;
+
       const quoteOverlay = picked
         ? h('button', {
             type: 'button',
@@ -5447,6 +5515,7 @@ select.erw-select:focus, textarea.erw-work-input:focus, textarea.erw-textarea:fo
                 className: 'erw-md',
                 ref: mdRef,
                 onMouseUp: onBodyMouseUp,
+                onContextMenu: onBodyContextMenu,
               }, renderMarkdown(body.text, {
                 onQuoteSection: (heading) => {
                   if (insertSectionChip(entry, heading, () => {})) notice?.(`已引用「${heading}」到对话`);
@@ -5455,6 +5524,7 @@ select.erw-select:focus, textarea.erw-work-input:focus, textarea.erw-textarea:fo
               })),
         ),
         quoteOverlay,
+        quoteMenu,
       );
     }
 
