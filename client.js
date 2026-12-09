@@ -17,7 +17,7 @@ window.__ModuleLoader__.load({
 
     const API = '/dsh-erw-bridge/api/v1';
     /** 客户端版本：改 client.js 后必须重启 DSH（刷新页面不会重读文件），这里用于确认是否加载了新代码。 */
-    const CLIENT_VERSION = '0.34.1';
+    const CLIENT_VERSION = '0.35.0';
     const PANEL_ID = 'erw-knowledge';
     /** 右侧栏 tab 类型：kind 决定 openTab 的目标，id 决定 body 的注册键。 */
     const RIGHT_KIND = 'erw-overview';
@@ -26,6 +26,8 @@ window.__ModuleLoader__.load({
     const RAW_LIMIT = 12 * 1024 * 1024;
     /** apply 时的客户端上下文，供面板内按钮调用 layout。 */
     let clientCtx = null;
+    /** 当前可见面板的提示函数：右侧栏与左侧面板共用同一套「插入对话」逻辑。 */
+    let notifyUser = null;
     /**
      * 会话作用域的输入桥：`conversation.input.dock` 是 session scope 插槽，
      * 它的 props（InputZone）带 session，由它把当前会话 id 交给 root 作用域的面板。
@@ -408,6 +410,14 @@ select.erw-select:focus, textarea.erw-work-input:focus, textarea.erw-textarea:fo
         window.clearTimeout(timer.current);
         timer.current = window.setTimeout(() => setNotice(''), 2400);
       }, []);
+
+      /* 让条目卡片上的「@条目」按钮借用本面板的提示位。 */
+      useEffect(() => {
+        notifyUser = flash;
+        return () => {
+          if (notifyUser === flash) notifyUser = null;
+        };
+      }, [flash]);
 
 
       const loadDir = useCallback(async (relPath, root = activeRoot) => {
@@ -1789,13 +1799,25 @@ select.erw-select:focus, textarea.erw-work-input:focus, textarea.erw-textarea:fo
 
     /** 条目卡片：类型色点 + 去前缀标题 + 文献信息 + 摘要 + 状态/标签。 */
     function EntryRow(props) {
-      const { entry, onOpen, showProject } = props;
+      const { entry, onOpen, showProject, onQuote } = props;
       const { main, category } = splitTitle(entry.title || entry.name, entry.kind);
       const meta = [entry.authors, entry.venue, entry.year].filter(Boolean).join(' · ');
       const tags = entry.tags ?? [];
       return h(
-        'button',
-        { type: 'button', className: 'erw-entry', title: entry.name, onClick: () => onOpen(entry) },
+        'div',
+        {
+          className: 'erw-entry',
+          title: entry.name,
+          role: 'button',
+          tabIndex: 0,
+          onClick: () => onOpen(entry),
+          onKeyDown: (event) => {
+            if (event.key === 'Enter' || event.key === ' ') {
+              event.preventDefault();
+              onOpen(entry);
+            }
+          },
+        },
         h(
           'div',
           { className: 'erw-entry-top' },
@@ -1805,6 +1827,16 @@ select.erw-select:focus, textarea.erw-work-input:focus, textarea.erw-textarea:fo
           h('span', { style: { flex: 1 } }),
           entry.pinned ? h('span', { className: 'erw-pill' }, '置顶') : null,
           entry.attachment ? h('span', { className: 'erw-pill' }, '附件') : null,
+          h('button', {
+            type: 'button',
+            className: 'erw-at-btn',
+            title: '插入引用到对话（与文件树的 @文件 相同）',
+            onClick: (event) => {
+              event.stopPropagation();
+              if (onQuote) onQuote(entry);
+              else quoteEntryToChat(entry);
+            },
+          }, '@条目'),
           h('span', { className: 'erw-entry-date' }, formatTime(entry.updated)),
         ),
         h('div', { className: 'erw-entry-title' }, main),
@@ -3908,6 +3940,17 @@ select.erw-select:focus, textarea.erw-work-input:focus, textarea.erw-textarea:fo
       }
     }
 
+    /** 条目 → 插入引用 chip，并给用户一句反馈（右侧栏与左侧面板共用）。 */
+    function quoteEntryToChat(entry) {
+      if (!entry) return false;
+      if (insertEntryChip(entry)) {
+        notifyUser?.('已在输入框中插入引用，回车即可发送');
+        return true;
+      }
+      notifyUser?.('未能插入引用：请确认当前有打开的会话，且 DSH 版本支持该接口');
+      return false;
+    }
+
     /** 条目 → 投递进输入框；失败时回退为复制引用。 */
     async function entryToComposer(entry, body, notify, copyFallback) {
       if (!entry) return false;
@@ -4533,7 +4576,8 @@ select.erw-select:focus, textarea.erw-work-input:focus, textarea.erw-textarea:fo
             title: '插入引用到对话（与文件树的 @文件 相同）',
             onClick: (event) => {
               event.stopPropagation();
-              onQuote?.(entry);
+              if (onQuote) onQuote(entry);
+              else quoteEntryToChat(entry);
             },
           }, '@条目'),
           h('span', null, formatTime(entry.updated)),
@@ -4658,6 +4702,14 @@ select.erw-select:focus, textarea.erw-work-input:focus, textarea.erw-textarea:fo
         window.clearTimeout(timer.current);
         timer.current = window.setTimeout(() => setNotice(''), 2600);
       }, []);
+
+      /* 让条目卡片上的「@条目」按钮借用本面板的提示位。 */
+      useEffect(() => {
+        notifyUser = flash;
+        return () => {
+          if (notifyUser === flash) notifyUser = null;
+        };
+      }, [flash]);
 
       const load = useCallback(async () => {
         const id = ++seq.current;
