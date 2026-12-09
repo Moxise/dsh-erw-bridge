@@ -24,6 +24,16 @@ import { fileURLToPath } from 'node:url';
 export const name = 'erw-bridge';
 export const inject = ['tools', 'systemPrompt', 'commands', 'webServer'];
 
+/**
+ * 最近一次激活的插件上下文。
+ *
+ * DSH 重载插件时会重新执行 apply，但上一实例通过 `webServer.register` 挂上的
+ * 路由仍留在路由表里；那个旧 handler 捕获的是已失效的 ctx，取服务会抛
+ * `cannot get required service ... in inactive context`。HTTP 处理一律走这个
+ * 指针取当前上下文，旧路由因此也能继续工作，直到进程重启把它们一并丢弃。
+ */
+let activeHost = null;
+
 const KINDS = ['idea', 'journal', 'note', 'experiment', 'milestone', 'summary', 'literature'];
 const NOTE_CATEGORIES = ['架构', '方法', '模型', '原理', '数据集'];
 
@@ -168,6 +178,7 @@ function projectNamesFromFile(workspaceRoot) {
 }
 
 export function apply(host, rawConfig) {
+  activeHost = host;
   const cfg = { ...DEFAULTS, ...(rawConfig ?? {}) };
   const disposers = [];
   const state = {
@@ -183,7 +194,7 @@ export function apply(host, rawConfig) {
    */
   async function callMcp(agent, tool, args, signal) {
     const full = mcpToolName(cfg, tool);
-    const tools = host.tools;
+    const tools = (activeHost ?? host).tools;
     if (!tools || typeof tools.execute !== 'function') {
       throw new Error('当前 Host 没有可用的 tools.execute，无法调用工作台 MCP');
     }
@@ -2938,6 +2949,7 @@ export function apply(host, rawConfig) {
   }
 
   return () => {
+    if (activeHost === host) activeHost = null;
     for (const dispose of disposers) {
       try {
         dispose();
