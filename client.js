@@ -17,7 +17,7 @@ window.__ModuleLoader__.load({
 
     const API = '/dsh-erw-bridge/api/v1';
     /** 客户端版本：改 client.js 后必须重启 DSH（刷新页面不会重读文件），这里用于确认是否加载了新代码。 */
-    const CLIENT_VERSION = '0.36.0';
+    const CLIENT_VERSION = '0.36.1';
     const PANEL_ID = 'erw-knowledge';
     /** 右侧栏 tab 类型：kind 决定 openTab 的目标，id 决定 body 的注册键。 */
     const RIGHT_KIND = 'erw-overview';
@@ -455,34 +455,6 @@ select.erw-select:focus, textarea.erw-work-input:focus, textarea.erw-textarea:fo
         timer.current = window.setTimeout(() => setNotice(''), 2400);
       }, []);
 
-      /** 右侧栏新建条目：与主面板同一套 /capture 接口与新表单组件。 */
-      const submitNewEntry = useCallback(async () => {
-        setNewBusy(true);
-        setNewNotice('');
-        try {
-          if (!newForm.name.trim() && !newForm.body.trim()) throw new Error('至少填写名称或正文');
-          const data = await api('/capture', {
-            method: 'POST',
-            headers: { 'content-type': 'application/json' },
-            body: JSON.stringify({
-              kind: newForm.kind,
-              name: newForm.name.trim(),
-              category: newForm.kind === 'note' ? newForm.category : '',
-              project: newForm.project,
-              body: newForm.body,
-            }),
-          });
-          if (!data.written) throw new Error(data.error || data.hint || '未写入');
-          setNewNotice(`已写入：${data.title || data.id}`);
-          setNewForm({ kind: 'note', name: '', category: '方法', project: '', body: '' });
-          setNewOpen(false);
-          loadAnalysis();
-        } catch (error) {
-          setNewNotice(friendlyError(error));
-        } finally {
-          setNewBusy(false);
-        }
-      }, [newForm, loadAnalysis]);
 
       /* 让条目卡片上的「@条目」按钮借用本面板的提示位。 */
       useEffect(() => {
@@ -567,6 +539,35 @@ select.erw-select:focus, textarea.erw-work-input:focus, textarea.erw-textarea:fo
           setAnalysisLoading(false);
         }
       }, [activeRoot]);
+
+      /** 右侧栏新建条目：与主面板同一套 /capture 接口与新表单组件。 */
+      const submitNewEntry = useCallback(async () => {
+        setNewBusy(true);
+        setNewNotice('');
+        try {
+          if (!newForm.name.trim() && !newForm.body.trim()) throw new Error('至少填写名称或正文');
+          const data = await api('/capture', {
+            method: 'POST',
+            headers: { 'content-type': 'application/json' },
+            body: JSON.stringify({
+              kind: newForm.kind,
+              name: newForm.name.trim(),
+              category: newForm.kind === 'note' ? newForm.category : '',
+              project: newForm.project,
+              body: newForm.body,
+            }),
+          });
+          if (!data.written) throw new Error(data.error || data.hint || '未写入');
+          setNewNotice(`已写入：${data.title || data.id}`);
+          setNewForm({ kind: 'note', name: '', category: '方法', project: '', body: '' });
+          setNewOpen(false);
+          loadAnalysis();
+        } catch (error) {
+          setNewNotice(friendlyError(error));
+        } finally {
+          setNewBusy(false);
+        }
+      }, [newForm, loadAnalysis]);
 
       const refresh = useCallback(async () => {
         // 重读磁盘，但保留展开的目录与当前预览。

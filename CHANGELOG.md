@@ -1,5 +1,18 @@
 # CHANGELOG
 
+## 0.36.1 · 2026-12-09
+
+修复右侧栏整块空白。
+
+### 修复
+
+- **右侧「科研工作台」打开后空白**：0.36.0 新增的 `submitNewEntry` 写在了 `loadAnalysis` 之前，而它的 `useCallback` 依赖数组里引用了后者——求值时命中 TDZ（`Cannot access 'loadAnalysis' before initialization`），`WorkspacePanel` 直接抛错，slot 渲染成空白。已把该回调移到 `loadAnalysis` 之后。
+
+### 新增（自检）
+
+- `.scratch/tdz-check.mjs`：扫描各面板里 `useCallback`/`useMemo` 的依赖是否都在其之前定义，专门拦这类渲染期崩溃。
+- `.scratch/panel-render-smoke.mjs`：用 React 替身实际执行 `WorkspacePanel` 与 `ErwPanel` 的函数体，验证不抛错。
+
 ## 0.36.0 · 2026-12-09
 
 新建条目两侧可用；取消追加正文。
