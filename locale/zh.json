@@ -1,6 +1,6 @@
 {
   "meta": {
-    "title": "科研工作台桥接",
+    "title": "科研工作台",
     "description": "把会话与文件按工作台规范写成知识条目：查重、命名、frontmatter、项目归属一次完成。",
     "detail": "docs/DETAIL.md"
   }

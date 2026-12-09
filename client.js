@@ -2,7 +2,7 @@
  * dsh-erw-bridge · 客户端面板
  *
  * 两个入口：
- * 1. 左侧面板列表「科研条目」→ 主面板：搜索 / 筛选 / 卡片 / 正文 / 追加 / 新建。
+ * 1. 左侧面板列表「科研工作台」→ 主面板：搜索 / 筛选 / 卡片 / 正文 / 新建。
  * 2. 右侧栏 tab「科研工作台」→ 概览统计 + Workspace 文件树 + 文本/图片预览：
  *    目录懒加载展开，文件点选后直接在面板内预览；入口是右侧栏「指南」里的卡片。
  * 数据全部走 Host 的同源 HTTP 接口（/dsh-erw-bridge/api/v1/*），
@@ -17,7 +17,7 @@ window.__ModuleLoader__.load({
 
     const API = '/dsh-erw-bridge/api/v1';
     /** 客户端版本：改 client.js 后必须重启 DSH（刷新页面不会重读文件），这里用于确认是否加载了新代码。 */
-    const CLIENT_VERSION = '0.37.2';
+    const CLIENT_VERSION = '0.38.0';
     const PANEL_ID = 'erw-knowledge';
     /** 右侧栏 tab 类型：kind 决定 openTab 的目标，id 决定 body 的注册键。 */
     const RIGHT_KIND = 'erw-overview';
@@ -1313,8 +1313,8 @@ select.erw-select:focus, textarea.erw-work-input:focus, textarea.erw-textarea:fo
             type: 'button',
             className: 'erw-icon-btn',
             onClick: openFullPanel,
-            title: '打开科研条目主面板',
-            'aria-label': '打开科研条目主面板',
+            title: '打开科研工作台主面板',
+            'aria-label': '打开科研工作台主面板',
           }, h(IconList, { size: 13 })),
         ),
         h(
@@ -3303,7 +3303,7 @@ select.erw-select:focus, textarea.erw-work-input:focus, textarea.erw-textarea:fo
         h(
           'div',
           { className: 'erw-notice' },
-          '项目目录已移到「项目」视图：左侧「科研条目」→ 项目，在项目卡片里直接绑定或解绑，改完立即生效。这里只显示当前绑定情况。',
+          '项目目录已移到「项目」视图：左侧「科研工作台」→ 项目，在项目卡片里直接绑定或解绑，改完立即生效。这里只显示当前绑定情况。',
         ),
         boundSummary.length
           ? h('div', { className: 'erw-dash-col' }, boundSummary.map((row) => h(
@@ -4815,7 +4815,7 @@ select.erw-select:focus, textarea.erw-work-input:focus, textarea.erw-textarea:fo
     }
 
     /**
-     * 主面板「科研条目」工作台：左侧全量条目列表（262 条来自文件扫描，非索引的 50 条），
+     * 主面板「科研工作台」：左侧全量条目列表（262 条来自文件扫描，非索引的 50 条），
      * 右侧 Markdown 详情，支持搜索/类型/项目/状态/排序与追加正文。
      */
     function ErwPanel() {
@@ -5072,7 +5072,7 @@ select.erw-select:focus, textarea.erw-work-input:focus, textarea.erw-textarea:fo
         h(
           'div',
           { className: 'erw-work-head' },
-          h('span', { className: 'erw-work-title' }, '科研条目'),
+          h('span', { className: 'erw-work-title' }, '科研工作台'),
           h('span', { className: 'erw-work-ver', title: '客户端版本：重启 DSH 后应变为最新版本' }, `v${CLIENT_VERSION}`),
           h('span', { className: 'erw-work-stat' }, loading ? '正在扫描…' : `${sorted.length} / ${entries.length} 条 · ${projectList.length} 个项目`),
           h('span', { className: 'erw-work-spacer' }),
@@ -5366,10 +5366,10 @@ select.erw-select:focus, textarea.erw-work-input:focus, textarea.erw-textarea:fo
       apply(ctx) {
         clientCtx = ctx;
 
-        /* 左侧面板列表「科研条目」→ 主面板（原有功能不变）。 */
+        /* 左侧面板列表「科研工作台」→ 主面板。 */
         ctx.slots.inject('sidebar.panellist', () =>
           ctx.slots.register(
-            { name: 'sidebar.panellist', id: PANEL_ID, order: 60, label: () => '科研条目' },
+            { name: 'sidebar.panellist', id: PANEL_ID, order: 60, label: () => '科研工作台' },
             PanelIcon,
           ),
         );

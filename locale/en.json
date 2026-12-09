@@ -1,6 +1,6 @@
 {
   "meta": {
-    "title": "Research workbench bridge",
+    "title": "Research workbench",
     "description": "Write session notes and files into the Engineering Research Workbench as compliant knowledge entries.",
     "detail": "docs/DETAIL.md"
   }
