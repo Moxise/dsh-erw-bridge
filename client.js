@@ -17,7 +17,7 @@ window.__ModuleLoader__.load({
 
     const API = '/dsh-erw-bridge/api/v1';
     /** 客户端版本：改 client.js 后必须重启 DSH（刷新页面不会重读文件），这里用于确认是否加载了新代码。 */
-    const CLIENT_VERSION = '0.44.0';
+    const CLIENT_VERSION = '0.45.0';
     const PANEL_ID = 'erw-knowledge';
     /** 侧栏悬浮卡点击后希望主面板打开的视图（面板挂载时消费一次）。 */
     let pendingView = '';
@@ -348,6 +348,18 @@ select.erw-select:focus, textarea.erw-work-input:focus, textarea.erw-textarea:fo
 }
 .erw-footer-quick-actions { display: flex; align-items: center; gap: 6px; }
 .erw-footer-quick-msg { font-size: 10px; color: var(--dsw-alias-label-secondary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* 正文小节引用按钮 */
+.erw-md-h { position: relative; }
+.erw-md-quote {
+  margin-left: 8px; padding: 0 6px; vertical-align: middle;
+  border: 1px solid var(--dsw-alias-border-l2); border-radius: 999px;
+  background: transparent; color: var(--dsw-alias-label-secondary);
+  font: inherit; font-size: 10px; line-height: 15px; cursor: pointer;
+  opacity: .45; transition: opacity .12s, color .12s, border-color .12s;
+}
+.erw-md-h:hover .erw-md-quote { opacity: 1; }
+.erw-md-quote:hover { color: var(--dsw-alias-brand-primary); border-color: var(--dsw-alias-brand-primary); }
 
 /* 「今日」视图 */
 .erw-today-list { display: flex; flex-direction: column; gap: 4px; }
@@ -1519,7 +1531,14 @@ select.erw-select:focus, textarea.erw-work-input:focus, textarea.erw-textarea:fo
                                           )),
                                         )
                                       : null,
-                                    h('div', { className: 'erw-md' }, renderMarkdown(doc.body || '（空文件）')),
+                                    h('div', { className: 'erw-md' }, renderMarkdown(doc.body || '（空文件）', fileEntry?.id
+                                      ? {
+                                          onQuoteSection: (heading) => {
+                                            if (insertSectionChip(fileEntry, heading, () => {})) flash(`已引用「${heading}」到对话`);
+                                            else flash(`未能引用「${heading}」：请确认对话输入框可用`);
+                                          },
+                                        }
+                                      : undefined)),
                                   );
                                 })()
                               : h('pre', null, file.text || '（空文件）'),
@@ -4232,7 +4251,12 @@ select.erw-select:focus, textarea.erw-work-input:focus, textarea.erw-textarea:fo
     }
 
     /** 块级 Markdown：标题、列表、代码块、表格、引用、分割线、段落。够渲染知识条目正文。 */
-    function renderMarkdown(text) {
+    /**
+     * 块级 Markdown 渲染。
+     * @param text - Markdown 正文
+     * @param quoteCtx - 可选：提供后每个标题右侧出现「引用本节」，用于把某一小节投进对话
+     */
+    function renderMarkdown(text, quoteCtx) {
       const lines = String(text ?? '').replace(/\r\n?/g, '\n').split('\n');
       const blocks = [];
       let i = 0;
@@ -4285,7 +4309,23 @@ select.erw-select:focus, textarea.erw-work-input:focus, textarea.erw-textarea:fo
         const heading = /^(#{1,6})\s+(.*)$/.exec(line);
         if (heading) {
           const level = Math.min(4, heading[1].length);
-          blocks.push(h(`h${level}`, { key: nextKey() }, renderInline(heading[2], `h${key}`)));
+          const title = heading[2].trim();
+          blocks.push(h(
+            `h${level}`,
+            { key: nextKey(), className: quoteCtx ? 'erw-md-h' : undefined },
+            renderInline(title, `h${key}`),
+            quoteCtx
+              ? h('button', {
+                  type: 'button',
+                  className: 'erw-md-quote',
+                  title: `引用「${title}」到对话`,
+                  onClick: (event) => {
+                    event.stopPropagation();
+                    quoteCtx.onQuoteSection?.(title);
+                  },
+                }, '引用本节')
+              : null,
+          ));
           i += 1;
           continue;
         }
@@ -4402,8 +4442,14 @@ select.erw-select:focus, textarea.erw-work-input:focus, textarea.erw-textarea:fo
      * @param entry - 目标条目
      * @returns 是否插入成功
      */
-    function insertEntryChip(entry, report) {
-      if (!entry || !clientCtx) {
+    /**
+     * 往当前会话的输入框插入一个引用 chip。
+     * @param payload - { ref, label, appearance }
+     * @param report - 失败原因回调
+     * @returns 是否插入成功
+     */
+    function insertRefChip(payload, report) {
+      if (!payload || !clientCtx) {
         report?.('no-client');
         return false;
       }
@@ -4445,12 +4491,13 @@ select.erw-select:focus, textarea.erw-work-input:focus, textarea.erw-textarea:fo
         }
         const draft = String(snapshot.draft ?? '');
         const at = draft.length;
+        const label = payload.label || payload.ref || '工作台条目';
         return input.insertReference({
           source: 'erw-workbench',
-          ref: `entry:${entry.id || entry.path || ''}`,
-          label: entry.title || entry.name || entry.id || '工作台条目',
-          appearance: 'file',
-          clipboardText: entry.title || entry.name || entry.id || '工作台条目',
+          ref: payload.ref,
+          label,
+          appearance: payload.appearance || 'file',
+          clipboardText: label,
         }, {
           draftRev: snapshot.draftRev,
           start: at,
@@ -4462,6 +4509,32 @@ select.erw-select:focus, textarea.erw-work-input:focus, textarea.erw-textarea:fo
     }
 
     /** 条目 → 插入引用 chip，并给用户一句反馈（右侧栏与左侧面板共用）。 */
+    /** 条目整体引用：只插 chip，正文由发送时的序列化按路径补。 */
+    function insertEntryChip(entry, report) {
+      if (!entry) {
+        report?.('no-entry');
+        return false;
+      }
+      return insertRefChip({
+        ref: `entry:${entry.id || entry.path || ''}`,
+        label: entry.title || entry.name || entry.id || '工作台条目',
+        appearance: 'file',
+      }, report);
+    }
+
+    /** 小节引用：chip 只带标题，序列化时按标题取出该节正文。 */
+    function insertSectionChip(entry, heading, report) {
+      if (!entry?.id || !heading) {
+        report?.('no-section');
+        return false;
+      }
+      return insertRefChip({
+        ref: `section:${entry.id}:${encodeURIComponent(heading)}`,
+        label: heading,
+        appearance: 'file',
+      }, report);
+    }
+
     /** 各失败原因对应的人话，避免用户只看到「插入失败」。 */
     const CHIP_FAIL_REASON = {
       'no-client': '插件尚未就绪',
@@ -4601,6 +4674,60 @@ select.erw-select:focus, textarea.erw-work-input:focus, textarea.erw-textarea:fo
       });
       if (!data.written) throw new Error(data.error || data.hint || '未写入');
       return data;
+    }
+
+    /**
+     * 条目引用（轻量）：只给标题、id 与路径，不贴正文。
+     * 对话里的模型可以按路径自行读取，避免把整篇内容灌进上下文。
+     */
+    function entryRef(entry) {
+      if (!entry) return '';
+      return [
+        `【知识条目】${entry.title || entry.name || entry.id || ''}`,
+        `id：${entry.id || ''}`,
+        `路径：${docPath(entry)}`,
+        entry.projects?.length ? `项目：${entry.projects.join(' / ')}` : '',
+      ].filter(Boolean).join('\n');
+    }
+
+    /**
+     * 从 Markdown 正文里取出一个小节的正文。
+     * 小节范围 = 该标题之后，到下一个同级或更高级标题之前。
+     * @param body - 完整正文
+     * @param title - 小节标题（不含 #）
+     * @returns 小节内容；找不到返回空串
+     */
+    function sectionOf(body, title) {
+      const target = String(title ?? '').trim();
+      if (!target) return '';
+      const lines = String(body ?? '').replace(/\r\n?/g, '\n').split('\n');
+      let startLine = -1;
+      let level = 0;
+      for (let index = 0; index < lines.length; index += 1) {
+        const match = /^(#{1,6})\s+(.*)$/.exec(lines[index]);
+        if (!match) continue;
+        if (match[2].trim() === target) {
+          startLine = index;
+          level = match[1].length;
+          break;
+        }
+      }
+      if (startLine < 0) return '';
+      const collected = [];
+      for (let index = startLine + 1; index < lines.length; index += 1) {
+        const match = /^(#{1,6})\s+/.exec(lines[index]);
+        if (match && match[1].length <= level) break;
+        collected.push(lines[index]);
+      }
+      return collected.join('\n').trim();
+    }
+
+    /** 小节引用的序列化文本：标题 + 该节正文。 */
+    function sectionQuote(entry, title, body) {
+      const content = sectionOf(body, title);
+      const head = `【知识条目】${entry?.title || entry?.name || entry?.id || ''}`;
+      const meta = [`小节：${title}`, `路径：${docPath(entry || {})}`].filter(Boolean).join('\n');
+      return `${head}\n${meta}\n\n${content || '（该小节为空）'}`;
     }
 
     /** 工作台文件 → 引用文本。 */
@@ -5235,7 +5362,12 @@ select.erw-select:focus, textarea.erw-work-input:focus, textarea.erw-textarea:fo
           ? h('div', { className: 'erw-work-note' }, '正在读取正文…')
           : body.error
             ? h('div', { className: 'erw-work-error' }, `读取失败：${body.error}`)
-            : h('div', { className: 'erw-md' }, renderMarkdown(body.text)),
+            : h('div', { className: 'erw-md' }, renderMarkdown(body.text, {
+                onQuoteSection: (heading) => {
+                  if (insertSectionChip(entry, heading, () => {})) notice?.(`已引用「${heading}」到对话`);
+                  else notifyUser?.(`未能引用「${heading}」：请确认对话输入框可用`);
+                },
+              })),
       );
     }
 
@@ -5934,9 +6066,21 @@ select.erw-select:focus, textarea.erw-work-input:focus, textarea.erw-textarea:fo
                 const id = sep >= 0 ? raw.slice(sep + 1) : raw;
                 try {
                   if (kind === 'entry' && id) {
+                    // 只给路径与标题，正文交给模型按需读取
                     const data = await api(`/entry?id=${encodeURIComponent(id)}`);
                     const entry = data?.entry ?? {};
-                    return entryQuote(entry, entry.body);
+                    return entryRef(entry);
+                  }
+                  if (kind === 'section') {
+                    // ref 形如 sec:<docId>:<encodeURIComponent(小节标题)>
+                    const rest = String(ref ?? '').slice('section:'.length);
+                    const cut = rest.indexOf(':');
+                    const docId = cut >= 0 ? rest.slice(0, cut) : rest;
+                    const heading = cut >= 0 ? decodeURIComponent(rest.slice(cut + 1)) : '';
+                    if (!docId || !heading) return `【知识条目小节】${heading}`;
+                    const data = await api(`/entry?id=${encodeURIComponent(docId)}`);
+                    const entry = data?.entry ?? {};
+                    return sectionQuote(entry, heading, entry.body);
                   }
                   if (kind === 'file' && id) {
                     const data = await api(`/file?path=${encodeURIComponent(id)}`);
