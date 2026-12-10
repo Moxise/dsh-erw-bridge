@@ -17,7 +17,7 @@ window.__ModuleLoader__.load({
 
     const API = '/dsh-erw-bridge/api/v1';
     /** 客户端版本：改 client.js 后必须重启 DSH（刷新页面不会重读文件），这里用于确认是否加载了新代码。 */
-    const CLIENT_VERSION = '0.48.0';
+    const CLIENT_VERSION = '0.48.1';
     const PANEL_ID = 'erw-knowledge';
     /** 侧栏悬浮卡点击后希望主面板打开的视图（面板挂载时消费一次）。 */
     let pendingView = '';
@@ -2319,6 +2319,11 @@ select.erw-select:focus, textarea.erw-work-input:focus, textarea.erw-textarea:fo
       const shown = groups.today.slice(0, 3);
 
       return h(
+        Fragment,
+        null,
+        // 侧栏常驻：面板没打开时收不到面板注入的样式，这里自带一份。
+        h('style', null, UI_CSS),
+        h(
         'div',
         {
           className: 'erw-footer-card',
@@ -2394,6 +2399,7 @@ select.erw-select:focus, textarea.erw-work-input:focus, textarea.erw-textarea:fo
         groups.overdue.length
           ? h('div', { className: 'erw-footer-more', 'data-overdue': 'true' }, `另有 ${groups.overdue.length} 条逾期`)
           : null,
+        ),
       );
     }
 
