@@ -17,7 +17,7 @@ window.__ModuleLoader__.load({
 
     const API = '/dsh-erw-bridge/api/v1';
     /** 客户端版本：改 client.js 后必须重启 DSH（刷新页面不会重读文件），这里用于确认是否加载了新代码。 */
-    const CLIENT_VERSION = '0.52.0';
+    const CLIENT_VERSION = '0.53.0';
     const PANEL_ID = 'erw-knowledge';
     /** 侧栏悬浮卡点击后希望主面板打开的视图（面板挂载时消费一次）。 */
     let pendingView = '';
@@ -568,6 +568,10 @@ select.erw-select:focus, textarea.erw-work-input:focus, textarea.erw-textarea:fo
       const [view, setView] = useState('tree');
       const [file, setFile] = useState(null);
       const [fileTab, setFileTab] = useState('text');
+      // 文件预览里的「引用文本」：与左侧条目详情同一套交互
+      const [picked, setPicked] = useState(null);
+      const [selMenu, setSelMenu] = useState(null);
+      const mdRef = useRef(null);
       const [newOpen, setNewOpen] = useState(false);
       // 多选批量引用：pickMode 打开后点卡片勾选，再一次性插入多个 chip
       const [pickMode, setPickMode] = useState(false);
@@ -630,6 +634,71 @@ select.erw-select:focus, textarea.erw-work-input:focus, textarea.erw-textarea:fo
         timer.current = window.setTimeout(() => setNotice(''), 2400);
       }, []);
 
+
+      /** 文件预览正文：选中文字后浮出「引用文本」。 */
+      const onPickMouseUp = useCallback((event) => {
+        const found = readSelection(mdRef.current || event.currentTarget);
+        if (!found) {
+          setPicked(null);
+          return;
+        }
+        setPicked({
+          text: found.text,
+          left: Math.max(12, Math.min(found.rect.left + found.rect.width / 2 - 40, window.innerWidth - 140)),
+          top: Math.max(12, found.rect.top - 34),
+        });
+      }, []);
+      const onPickContextMenu = useCallback((event) => {
+        const found = readSelection(mdRef.current || event.currentTarget);
+        if (!found) return;
+        event.preventDefault();
+        setPicked(null);
+        setSelMenu({
+          text: found.text,
+          x: Math.max(8, Math.min(event.clientX, window.innerWidth - 180)),
+          y: Math.max(8, Math.min(event.clientY, window.innerHeight - 90)),
+        });
+      }, []);
+      // 普通函数而非 useCallback：fileEntry 在本组件更靠后定义，
+      // 依赖数组里引用它会触发 TDZ；函数体只在点击时求值，是安全的。
+      const chipOfText = (text) => ({
+        ref: `text:${fileEntry?.id || ''}:${encodeURIComponent(text)}`,
+        label: '引用文本',
+        appearance: 'file',
+      });
+      const quotePickedText = useCallback(() => {
+        if (!picked) return;
+        if (insertRefChip(chipOfText(picked.text), () => {})) flash('已引用选中的文本到对话');
+        else flash('未能引用：请确认对话输入框可用');
+        setPicked(null);
+      }, [picked, flash]);
+      const quoteMenuText = useCallback(() => {
+        if (!selMenu) return;
+        if (insertRefChip(chipOfText(selMenu.text), () => {})) flash('已引用选中的文本到对话');
+        else flash('未能引用：请确认对话输入框可用');
+        setSelMenu(null);
+      }, [selMenu, flash]);
+      const copyMenuText = useCallback(async () => {
+        if (!selMenu) return;
+        try {
+          await navigator.clipboard.writeText(selMenu.text);
+          flash('选段已复制');
+        } catch {
+          flash('复制失败，请用 Ctrl+C');
+        }
+        setSelMenu(null);
+      }, [selMenu, flash]);
+      useEffect(() => {
+        if (!selMenu) return undefined;
+        const onDown = () => setSelMenu(null);
+        const onKey = (event) => { if (event.key === 'Escape') setSelMenu(null); };
+        window.addEventListener('mousedown', onDown);
+        window.addEventListener('keydown', onKey);
+        return () => {
+          window.removeEventListener('mousedown', onDown);
+          window.removeEventListener('keydown', onKey);
+        };
+      }, [selMenu]);
 
       /* 让条目卡片上的「@条目」按钮借用本面板的提示位。 */
       useEffect(() => {
@@ -1384,7 +1453,28 @@ select.erw-select:focus, textarea.erw-work-input:focus, textarea.erw-textarea:fo
         ? '__workspace'
         : projectOptions.find((item) => normalizePath(item.value) === currentProject)?.value ?? '';
 
-      return h(
+
+      const pickOverlay = picked
+        ? h('button', {
+            type: 'button',
+            className: 'erw-pick-quote',
+            style: { left: picked.left, top: picked.top },
+            title: `引用选中的 ${picked.text.length} 字到对话`,
+            onMouseDown: (event) => event.preventDefault(),
+            onClick: quotePickedText,
+          }, '引用文本')
+        : null;
+      const pickMenu = selMenu
+        ? h('div', {
+            className: 'erw-sel-menu',
+            style: { left: selMenu.x, top: selMenu.y },
+            onMouseDown: (event) => event.stopPropagation(),
+          },
+          h('button', { type: 'button', className: 'erw-sel-item', onClick: quoteMenuText }, '引用到对话'),
+          h('button', { type: 'button', className: 'erw-sel-item', onClick: copyMenuText }, '复制'),
+        )
+        : null;
+      return h(Fragment, null, h(
         'div',
         {
           className: 'erw-panel',
@@ -1581,7 +1671,12 @@ select.erw-select:focus, textarea.erw-work-input:focus, textarea.erw-textarea:fo
                                           )),
                                         )
                                       : null,
-                                    h('div', { className: 'erw-md' }, renderMarkdown(doc.body || '（空文件）', fileEntry?.id
+                                    h('div', {
+                                      className: 'erw-md',
+                                      ref: mdRef,
+                                      onMouseUp: onPickMouseUp,
+                                      onContextMenu: onPickContextMenu,
+                                    }, renderMarkdown(doc.body || '（空文件）', fileEntry?.id
                                       ? {
                                           onQuoteSection: (heading) => {
                                             if (insertSectionChip(fileEntry, heading, () => {})) flash(`已引用「${heading}」到对话`);
@@ -1715,7 +1810,7 @@ select.erw-select:focus, textarea.erw-work-input:focus, textarea.erw-textarea:fo
               h('div', { className: 'erw-notice' }, q ? '清空筛选后可继续展开目录' : '点目录展开，点文件预览内容'),
             ),
         notice ? h('div', { className: 'erw-notice', role: 'status', 'aria-live': 'polite' }, notice) : null,
-      );
+      ), pickOverlay, pickMenu);;
     }
 
     /* ------------------------------------------------------------ 分析仪表盘 */
