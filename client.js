@@ -17,7 +17,7 @@ window.__ModuleLoader__.load({
 
     const API = '/dsh-erw-bridge/api/v1';
     /** 客户端版本：改 client.js 后必须重启 DSH（刷新页面不会重读文件），这里用于确认是否加载了新代码。 */
-    const CLIENT_VERSION = '0.50.0';
+    const CLIENT_VERSION = '0.51.0';
     const PANEL_ID = 'erw-knowledge';
     /** 侧栏悬浮卡点击后希望主面板打开的视图（面板挂载时消费一次）。 */
     let pendingView = '';
@@ -2239,8 +2239,8 @@ select.erw-select:focus, textarea.erw-work-input:focus, textarea.erw-textarea:fo
           ),
           notice ? h('div', { className: 'erw-work-note' }, notice) : null,
           error ? h('div', { className: 'erw-work-error' }, `加载失败：${error}`) : null,
-          groups.today.length
-            ? h('div', { className: 'erw-today-list' }, groups.today.map((item) => h(
+          groups.rows.length
+            ? h('div', { className: 'erw-today-list' }, groups.rows.map((item) => h(
                 'button',
                 {
                   key: item.id,
@@ -2255,8 +2255,8 @@ select.erw-select:focus, textarea.erw-work-input:focus, textarea.erw-textarea:fo
                 item.due ? h('span', { className: 'erw-today-due', 'data-overdue': String(overdueOf(item)) }, String(item.due).slice(5, 10)) : null,
               )))
             : h('div', { className: 'erw-work-note' }, loading ? '加载中…' : '今天没有到期的待办，加一条试试'),
-          groups.overdue.length
-            ? h('div', { className: 'erw-work-note', 'data-overdue': 'true' }, `另有 ${groups.overdue.length} 条逾期未完成（在「全部待办」里查看）`)
+          groups.rows.length === 0 && groups.overdue.length
+            ? h('div', { className: 'erw-work-note', 'data-overdue': 'true' }, `另有 ${groups.overdue.length} 条逾期未完成`)
             : null,
         ),
         h(
@@ -2332,7 +2332,7 @@ select.erw-select:focus, textarea.erw-work-input:focus, textarea.erw-textarea:fo
 
       const groups = splitTodos(todos, today);
       const overdue = (item) => Boolean(item.due) && String(item.due).slice(0, 10) < today;
-      const shown = groups.today.slice(0, 3);
+      const shown = groups.rows.slice(0, 3);
 
       return h(
         Fragment,
@@ -2358,7 +2358,7 @@ select.erw-select:focus, textarea.erw-work-input:focus, textarea.erw-textarea:fo
           'div',
           { className: 'erw-footer-head' },
           h('span', { className: 'erw-footer-title' }, '今日计划'),
-          h('span', { className: 'erw-footer-count', 'data-empty': String(groups.today.length === 0) }, loading ? '…' : String(groups.today.length)),
+          h('span', { className: 'erw-footer-count', 'data-empty': String(groups.rows.length === 0) }, loading ? '…' : String(groups.rows.length)),
           h('button', {
             type: 'button',
             className: 'erw-footer-quick-btn',
@@ -2409,10 +2409,10 @@ select.erw-select:focus, textarea.erw-work-input:focus, textarea.erw-textarea:fo
               item.due ? h('span', { className: 'erw-footer-due', 'data-overdue': String(overdue(item)) }, String(item.due).slice(5, 10)) : null,
             )))
           : h('div', { className: 'erw-footer-empty' }, loading ? '加载中…' : '今天没有待办'),
-        groups.today.length > shown.length
-          ? h('div', { className: 'erw-footer-more' }, `还有 ${groups.today.length - shown.length} 条今日待办`)
+        groups.rows.length > shown.length
+          ? h('div', { className: 'erw-footer-more' }, `还有 ${groups.rows.length - shown.length} 条`)
           : null,
-        groups.overdue.length
+        groups.rows.length === 0 && groups.overdue.length
           ? h('div', { className: 'erw-footer-more', 'data-overdue': 'true' }, `另有 ${groups.overdue.length} 条逾期`)
           : null,
         ),
@@ -4887,14 +4887,26 @@ select.erw-select:focus, textarea.erw-work-input:focus, textarea.erw-textarea:fo
     function splitTodos(items, today) {
       const open = (Array.isArray(items) ? items : []).filter((item) => !item.done);
       const dayOf = (item) => String(item?.due ?? '').slice(0, 10);
-      // 当天到期的，加上没有截止日期的（无约束任务视为当前待办）
-      const todayRows = open.filter((item) => dayOf(item) === '' || dayOf(item) === today);
       const overdue = open.filter((item) => dayOf(item) !== '' && dayOf(item) < today);
-      const upcoming = open.filter((item) => dayOf(item) !== '' && dayOf(item) > today);
+      const overdueIds = new Set(overdue.map((item) => item.id));
+      // 排序与工作台「当前任务」一致：距今天越近越靠前，同距离按优先级、截止、id
+      const stamp = (value) => {
+        const match = /^(\d{4}-\d{2}-\d{2})(?:[ T](\d{2}:\d{2}))?/.exec(String(value ?? ''));
+        if (!match) return NaN;
+        return Date.parse(`${match[1]}T${match[2] || '23:59'}:00`);
+      };
+      const reference = Date.parse(`${today}T12:00:00`);
+      const distanceOf = (due) => {
+        const at = stamp(due);
+        return Number.isFinite(at) ? Math.abs(at - reference) : Infinity;
+      };
       const weight = { 紧急: 0, 高: 1, 普通: 2, 低: 3 };
-      const rank = (item) => weight[item?.priority] ?? 2;
-      todayRows.sort((a, b) => String(a.due ?? '').localeCompare(String(b.due ?? '')) || rank(a) - rank(b));
-      return { today: todayRows, overdue, upcoming, open };
+      const rows = [...open].sort((a, b) =>
+        distanceOf(a.due) - distanceOf(b.due)
+        || (weight[a.priority] ?? 2) - (weight[b.priority] ?? 2)
+        || String(a.due ?? '9999').localeCompare(String(b.due ?? '9999'))
+        || String(a.id).localeCompare(String(b.id)));
+      return { rows, overdue, overdueIds, total: rows.length };
     }
 
     /**
