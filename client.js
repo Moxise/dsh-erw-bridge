@@ -17,7 +17,7 @@ window.__ModuleLoader__.load({
 
     const API = '/dsh-erw-bridge/api/v1';
     /** 客户端版本：改 client.js 后必须重启 DSH（刷新页面不会重读文件），这里用于确认是否加载了新代码。 */
-    const CLIENT_VERSION = '0.51.0';
+    const CLIENT_VERSION = '0.52.0';
     const PANEL_ID = 'erw-knowledge';
     /** 侧栏悬浮卡点击后希望主面板打开的视图（面板挂载时消费一次）。 */
     let pendingView = '';
@@ -380,12 +380,17 @@ select.erw-select:focus, textarea.erw-work-input:focus, textarea.erw-textarea:fo
 /* 选中文字后的「引用选段」浮层 */
 .erw-pick-quote {
   position: fixed; z-index: 4600;
-  padding: 4px 9px; border-radius: 8px; border: 1px solid transparent;
-  background: var(--dsw-alias-brand-primary, #3b82f6); color: #fff;
-  font: inherit; font-size: 11px; line-height: 16px; cursor: pointer;
-  box-shadow: 0 6px 18px rgba(0, 0, 0, .22); white-space: nowrap;
+  padding: 4px 10px; border-radius: 999px;
+  border: 1px solid var(--dsw-alias-border-l2, rgba(127, 127, 127, .35));
+  background: var(--dsw-alias-bg-overlay, var(--dsw-alias-bg-layer-1, #fff));
+  color: var(--dsw-alias-label-primary);
+  font: inherit; font-size: 11.5px; line-height: 16px; cursor: pointer;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, .16); white-space: nowrap;
 }
-.erw-pick-quote:hover { filter: brightness(1.06); }
+.erw-pick-quote:hover {
+  border-color: var(--dsw-alias-brand-primary, #3b82f6);
+  color: var(--dsw-alias-brand-primary, #3b82f6);
+}
 
 /* 正文小节引用按钮 */
 .erw-md-h { position: relative; }
@@ -5677,9 +5682,10 @@ select.erw-select:focus, textarea.erw-work-input:focus, textarea.erw-textarea:fo
             type: 'button',
             className: 'erw-pick-quote',
             style: { left: picked.left, top: picked.top },
+            title: `引用选中的 ${picked.text.length} 字到对话`,
             onMouseDown: (event) => event.preventDefault(),
             onClick: quotePicked,
-          }, `引用选段（${picked.text.length} 字）`)
+          }, '引用文本')
         : null;
 
       return h(
