@@ -17,7 +17,7 @@ window.__ModuleLoader__.load({
 
     const API = '/dsh-erw-bridge/api/v1';
     /** 客户端版本：改 client.js 后必须重启 DSH（刷新页面不会重读文件），这里用于确认是否加载了新代码。 */
-    const CLIENT_VERSION = '0.48.1';
+    const CLIENT_VERSION = '0.49.0';
     const PANEL_ID = 'erw-knowledge';
     /** 侧栏悬浮卡点击后希望主面板打开的视图（面板挂载时消费一次）。 */
     let pendingView = '';
@@ -349,6 +349,19 @@ select.erw-select:focus, textarea.erw-work-input:focus, textarea.erw-textarea:fo
 .erw-footer-quick-actions { display: flex; align-items: center; gap: 6px; }
 .erw-footer-quick-msg { font-size: 10px; color: var(--dsw-alias-label-secondary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
+/* 多选批量引用 */
+.erw-work-card[data-picked="true"] { border-color: var(--dsw-alias-brand-primary); background: var(--dsw-alias-interactive-bg-active, var(--dsw-alias-bg-layer-2)); }
+.erw-pick-box {
+  flex: 0 0 auto; width: 13px; height: 13px; border-radius: 4px;
+  border: 1.5px solid var(--dsw-alias-border-l2, rgba(127, 127, 127, .45));
+  box-sizing: border-box;
+}
+.erw-pick-box[data-on="true"] {
+  border-color: transparent; background: var(--dsw-alias-brand-primary, #3b82f6);
+  box-shadow: inset 0 0 0 2px var(--dsw-alias-bg-layer-1, #fff);
+}
+.erw-work-btn[data-active="true"] { border-color: var(--dsw-alias-brand-primary); color: var(--dsw-alias-brand-primary); font-weight: 600; }
+
 /* 选中文字的右键菜单 */
 .erw-sel-menu {
   position: fixed; z-index: 4700; min-width: 132px;
@@ -551,6 +564,9 @@ select.erw-select:focus, textarea.erw-work-input:focus, textarea.erw-textarea:fo
       const [file, setFile] = useState(null);
       const [fileTab, setFileTab] = useState('text');
       const [newOpen, setNewOpen] = useState(false);
+      // 多选批量引用：pickMode 打开后点卡片勾选，再一次性插入多个 chip
+      const [pickMode, setPickMode] = useState(false);
+      const [pickedKeys, setPickedKeys] = useState(() => new Set());
       const [newBusy, setNewBusy] = useState(false);
       const [newForm, setNewForm] = useState({ kind: 'note', name: '', category: '方法', project: '', body: '' });
       const [newNotice, setNewNotice] = useState('');
@@ -2405,7 +2421,7 @@ select.erw-select:focus, textarea.erw-work-input:focus, textarea.erw-textarea:fo
 
     /** 条目卡片：类型色点 + 去前缀标题 + 文献信息 + 摘要 + 状态/标签。 */
     function EntryRow(props) {
-      const { entry, onOpen, showProject, onQuote } = props;
+      const { entry, onOpen, showProject, onQuote, pickMode, picked, onTogglePick } = props;
       const { main, category } = splitTitle(entry.title || entry.name, entry.kind);
       const meta = [entry.authors, entry.venue, entry.year].filter(Boolean).join(' · ');
       const tags = entry.tags ?? [];
@@ -2413,27 +2429,32 @@ select.erw-select:focus, textarea.erw-work-input:focus, textarea.erw-textarea:fo
         'div',
         {
           className: 'erw-entry',
+          'data-picked': String(Boolean(picked)),
           title: entry.name,
           role: 'button',
           tabIndex: 0,
-          onClick: () => onOpen(entry),
+          onClick: () => (pickMode ? onTogglePick?.(entry) : onOpen(entry)),
           onKeyDown: (event) => {
             if (event.key === 'Enter' || event.key === ' ') {
               event.preventDefault();
-              onOpen(entry);
+              if (pickMode) onTogglePick?.(entry);
+              else onOpen(entry);
             }
           },
         },
         h(
           'div',
           { className: 'erw-entry-top' },
+          pickMode
+            ? h('span', { className: 'erw-pick-box', 'data-on': String(Boolean(picked)), 'aria-hidden': true })
+            : null,
           h('span', { className: 'erw-kind-dot', style: { background: kindColor(entry.kind) } }),
           h('span', null, kindLabel(entry.kind)),
           category ? h('span', { className: 'erw-entry-cat' }, category) : null,
           h('span', { style: { flex: 1 } }),
           entry.pinned ? h('span', { className: 'erw-pill' }, '置顶') : null,
           entry.attachment ? h('span', { className: 'erw-pill' }, '附件') : null,
-          h(AtButton, { entry, onQuote }),
+          pickMode ? null : h(AtButton, { entry, onQuote }),
           h('span', { className: 'erw-entry-date' }, formatTime(entry.updated)),
         ),
         h('div', { className: 'erw-entry-title' }, main),
@@ -2517,6 +2538,9 @@ select.erw-select:focus, textarea.erw-work-input:focus, textarea.erw-textarea:fo
       const [section, setSection] = useState('overview');
       const [sort, setSort] = useState('updated');
       const [limit, setLimit] = useState(40);
+      // 多选批量引用（与主面板一致）
+      const [pickMode, setPickMode] = useState(false);
+      const [pickedKeys, setPickedKeys] = useState(() => new Set());
 
       if (loading) return h('div', { className: 'erw-empty' }, '正在分析…');
       if (error) return h('div', { className: 'erw-error' }, `分析失败：${error}`);
@@ -2642,6 +2666,21 @@ select.erw-select:focus, textarea.erw-work-input:focus, textarea.erw-textarea:fo
             ? (a, b) => String(b.created ?? '').localeCompare(String(a.created ?? ''))
             : byUpdatedDesc,
       );
+
+      const pickedEntries = sorted.filter((entry) => pickedKeys.has(entryKey(entry)));
+      const quotePickedEntries = useCallback(() => {
+        const list = pickedEntries;
+        if (!list.length) return;
+        const done = insertRefChips(entryChipsOf(list), () => {});
+        if (done > 0) {
+          flash(`已引用 ${done} 个条目到对话`);
+          setPickedKeys(new Set());
+          setPickMode(false);
+        } else {
+          flash('未能插入引用：请确认对话输入框可用');
+        }
+      }, [pickedEntries, flash]);
+
       const visible = sorted.slice(0, limit);
 
       // 类型 × 项目矩阵：看每个项目在各类知识上的分布。
@@ -2814,6 +2853,30 @@ select.erw-select:focus, textarea.erw-work-input:focus, textarea.erw-textarea:fo
         ),
       );
 
+      const entryKeyOf = (entry) => String(entry?.id || entry?.path || '');
+      const togglePick = (entry) => {
+        const key = entryKeyOf(entry);
+        if (!key) return;
+        setPickedKeys((prev) => {
+          const next = new Set(prev);
+          if (next.has(key)) next.delete(key);
+          else next.add(key);
+          return next;
+        });
+      };
+      const quotePicked = () => {
+        const list = sorted.filter((entry) => pickedKeys.has(entryKeyOf(entry)));
+        if (!list.length) return;
+        const done = insertRefChips(entryChipsOf(list), () => {});
+        if (done > 0) {
+          notifyUser?.(`已引用 ${done} 个条目到对话`);
+          setPickedKeys(new Set());
+          setPickMode(false);
+        } else {
+          notifyUser?.('未能插入引用：请确认对话输入框可用');
+        }
+      };
+
       const entriesView = h(
         'div',
         { className: 'erw-dash-col' },
@@ -2822,6 +2885,19 @@ select.erw-select:focus, textarea.erw-work-input:focus, textarea.erw-textarea:fo
           { className: 'erw-ctl-row' },
           h('span', { className: 'erw-card-sub' }, `共 ${sorted.length} 条，点条目看正文`),
           h('span', { style: { flex: 1 } }),
+          h('button', {
+            type: 'button',
+            className: 'erw-chip',
+            'data-active': String(pickMode),
+            title: '多选条目，一次引用多个',
+            onClick: () => {
+              setPickMode((prev) => !prev);
+              setPickedKeys(new Set());
+            },
+          }, pickMode ? '取消多选' : '多选'),
+          pickMode && pickedKeys.size
+            ? h('button', { type: 'button', className: 'erw-chip', 'data-primary': 'true', onClick: quotePicked }, `引用选中 ${pickedKeys.size} 个`)
+            : null,
           h(
             'select',
             { className: 'erw-select erw-ctl-select', value: sort, 'aria-label': '排序方式', onChange: (event) => setSort(event.target.value) },
@@ -2831,7 +2907,15 @@ select.erw-select:focus, textarea.erw-work-input:focus, textarea.erw-textarea:fo
           ),
         ),
         visible.length
-          ? visible.map((entry) => h(EntryRow, { key: entry.path, entry, onOpen: onOpenEntry, showProject: true }))
+          ? visible.map((entry) => h(EntryRow, {
+              key: entry.path,
+              entry,
+              onOpen: onOpenEntry,
+              showProject: true,
+              pickMode,
+              picked: pickedKeys.has(entryKeyOf(entry)),
+              onTogglePick: togglePick,
+            }))
           : h('div', { className: 'erw-empty' }, '当前筛选下没有条目'),
         sorted.length > visible.length
           ? h('button', { type: 'button', className: 'erw-chip', onClick: () => setLimit(limit + 40) }, `再显示 ${Math.min(40, sorted.length - visible.length)} 条`)
@@ -4600,6 +4684,33 @@ select.erw-select:focus, textarea.erw-work-input:focus, textarea.erw-textarea:fo
       }, report);
     }
 
+    /**
+     * 批量插入多个引用（条目/小节/选段都适用）。
+     * 每次插入都会改动草稿版本号，所以必须逐条重新读取快照再插。
+     * @param payloads - [{ ref, label, appearance }]
+     * @param report - 失败原因回调
+     * @returns 成功插入的条数
+     */
+    function insertRefChips(payloads, report) {
+      const list = (Array.isArray(payloads) ? payloads : []).filter((item) => item && item.ref);
+      let done = 0;
+      for (const payload of list) {
+        if (insertRefChip(payload, report)) done += 1;
+      }
+      return done;
+    }
+
+    /** 多个条目 → chip 列表。 */
+    function entryChipsOf(entries) {
+      return (Array.isArray(entries) ? entries : [])
+        .filter((entry) => entry && (entry.id || entry.path))
+        .map((entry) => ({
+          ref: `entry:${entry.id || entry.path}`,
+          label: entry.title || entry.name || entry.id || '工作台条目',
+          appearance: 'file',
+        }));
+    }
+
     /** 小节引用：chip 只带标题，序列化时按标题取出该节正文。 */
     function insertSectionChip(entry, heading, report) {
       if (!entry?.id || !heading) {
@@ -5367,33 +5478,38 @@ select.erw-select:focus, textarea.erw-work-input:focus, textarea.erw-textarea:fo
 
     /** 主面板列表行：类型色点 + 去前缀标题 + 摘要 + 项目/标签/日期。 */
     function WorkRow(props) {
-      const { entry, selected, onOpen, onQuote } = props;
+      const { entry, selected, onOpen, onQuote, pickMode, picked, onTogglePick } = props;
       const { main, category } = splitTitle(entry.title || entry.name, entry.kind);
       return h(
         'div',
         {
           className: 'erw-work-card',
           'data-selected': String(selected),
+          'data-picked': String(Boolean(picked)),
           title: entry.path,
           role: 'button',
           tabIndex: 0,
-          onClick: () => onOpen(entry),
+          onClick: () => (pickMode ? onTogglePick?.(entry) : onOpen(entry)),
           onKeyDown: (event) => {
             if (event.key === 'Enter' || event.key === ' ') {
               event.preventDefault();
-              onOpen(entry);
+              if (pickMode) onTogglePick?.(entry);
+              else onOpen(entry);
             }
           },
         },
         h(
           'div',
           { className: 'erw-work-card-top' },
+          pickMode
+            ? h('span', { className: 'erw-pick-box', 'data-on': String(Boolean(picked)), 'aria-hidden': true })
+            : null,
           h('span', { className: 'erw-kind-dot', style: { background: kindColor(entry.kind) } }),
           h('span', null, kindLabel(entry.kind)),
           category ? h('span', { className: 'erw-entry-cat' }, category) : null,
           entry.status ? h('span', { className: 'erw-pill' }, entry.status) : null,
           h('span', { style: { flex: 1 } }),
-          h(AtButton, { entry, onQuote }),
+          pickMode ? null : h(AtButton, { entry, onQuote }),
           h('span', null, formatTime(entry.updated)),
         ),
         h('div', { className: 'erw-work-card-title' }, main),
@@ -5585,6 +5701,9 @@ select.erw-select:focus, textarea.erw-work-input:focus, textarea.erw-textarea:fo
       const [busy, setBusy] = useState(false);
       const [notice, setNotice] = useState('');
       const [newOpen, setNewOpen] = useState(false);
+      // 多选批量引用：pickMode 打开后点卡片勾选，再一次性插入多个 chip
+      const [pickMode, setPickMode] = useState(false);
+      const [pickedKeys, setPickedKeys] = useState(() => new Set());
       // 侧栏悬浮卡可以把面板直接带到「今日」
       const [view, setView] = useState(() => {
         const wanted = pendingView || 'analysis';
@@ -5744,6 +5863,17 @@ select.erw-select:focus, textarea.erw-work-input:focus, textarea.erw-textarea:fo
         await entryToComposer(entry, text, flash, (value) => copy(value, '条目引用'));
       }, [copy, flash]);
 
+      const entryKey = (entry) => String(entry?.id || entry?.path || '');
+      const togglePick = useCallback((entry) => {
+        const key = entryKey(entry);
+        if (!key) return;
+        setPickedKeys((prev) => {
+          const next = new Set(prev);
+          if (next.has(key)) next.delete(key);
+          else next.add(key);
+          return next;
+        });
+      }, []);
       /** 详情「插入对话」：正文已在内存里，直接投递。 */
       const insertFromDetail = useCallback(async (entry, bodyText) => {
         await entryToComposer(entry, bodyText ?? '', flash, (value) => copy(value, '条目引用'));
@@ -5834,6 +5964,19 @@ select.erw-select:focus, textarea.erw-work-input:focus, textarea.erw-textarea:fo
           h('span', { className: 'erw-work-ver', title: '客户端版本：重启 DSH 后应变为最新版本' }, `v${CLIENT_VERSION}`),
           h('span', { className: 'erw-work-stat' }, loading ? '正在扫描…' : `${sorted.length} / ${entries.length} 条 · ${projectList.length} 个项目`),
           h('span', { className: 'erw-work-spacer' }),
+          h('button', {
+            type: 'button',
+            className: 'erw-work-btn',
+            'data-active': String(pickMode),
+            title: '多选条目，一次引用多个',
+            onClick: () => {
+              setPickMode((prev) => !prev);
+              setPickedKeys(new Set());
+            },
+          }, pickMode ? '取消多选' : '多选'),
+          pickMode && pickedKeys.size
+            ? h('button', { type: 'button', className: 'erw-work-btn', 'data-primary': 'true', onClick: quotePickedEntries }, `引用选中 ${pickedKeys.size} 个`)
+            : null,
           h('button', { type: 'button', className: 'erw-work-btn', 'data-primary': 'true', onClick: () => setNewOpen(true) }, '新建'),
           h('button', { type: 'button', className: 'erw-work-btn', onClick: load, disabled: loading, title: '刷新' }, loading ? '…' : '刷新'),
         ),
@@ -5940,6 +6083,9 @@ select.erw-select:focus, textarea.erw-work-input:focus, textarea.erw-textarea:fo
                                 selected: selected?.path === entry.path,
                                 onOpen: openEntry,
                                 onQuote: quoteEntry,
+                                pickMode,
+                                picked: pickedKeys.has(entryKey(entry)),
+                                onTogglePick: togglePick,
                               }))
                             : h('div', { className: 'erw-work-empty' }, loading ? '正在读取…' : '没有匹配的条目'),
                         ),
