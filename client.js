@@ -17,7 +17,7 @@ window.__ModuleLoader__.load({
 
     const API = '/dsh-erw-bridge/api/v1';
     /** 客户端版本：改 client.js 后必须重启 DSH（刷新页面不会重读文件），这里用于确认是否加载了新代码。 */
-    const CLIENT_VERSION = '0.49.1';
+    const CLIENT_VERSION = '0.50.0';
     const PANEL_ID = 'erw-knowledge';
     /** 侧栏悬浮卡点击后希望主面板打开的视图（面板挂载时消费一次）。 */
     let pendingView = '';
@@ -4556,6 +4556,55 @@ select.erw-select:focus, textarea.erw-work-input:focus, textarea.erw-textarea:fo
      * @returns 是否插入成功
      */
     /**
+     * 把草稿文本偏移折算成编辑器里的真实偏移。
+     * 引用 chip 在 draft 里是「一个字符的占位符 + 被替换掉的原文」，两者长度不同，
+     * 所以直接拿 draft.length 当插入位置时，第二个 chip 会落到错误坐标而被 CAS 拒绝。
+     * @param draft - 草稿纯文本
+     * @param occurrences - 各 chip 在 draft 中的 { offset, length }
+     * @param offset - 想要的 draft 偏移
+     * @returns 编辑器偏移
+     */
+    function foldClipboardOffset(draft, occurrences, offset) {
+      const target = Math.max(0, Math.min(offset, draft.length));
+      let shrink = 0;
+      for (const occurrence of occurrences) {
+        if (target >= occurrence.offset + occurrence.length) {
+          shrink += occurrence.length - 1;
+          continue;
+        }
+        if (target > occurrence.offset) return occurrence.offset - shrink + 1;
+        break;
+      }
+      return target - shrink;
+    }
+
+    /**
+     * 草稿末尾在编辑器里的位置。
+     * `claimed` 阶段还有 `/命令` chip：它只占一个占位符，且不出现在 occurrences 里，
+     * 需要单独把它折叠掉。
+     * @param snapshot - 输入框快照（含 draft / occurrences / phase / claim）
+     * @returns 编辑器偏移，无法推导时为 undefined
+     */
+    function appendOffsetOf(snapshot) {
+      if (!snapshot || typeof snapshot.draft !== 'string') return undefined;
+      const draft = snapshot.draft;
+      const occurrences = Array.isArray(snapshot.occurrences) ? snapshot.occurrences : [];
+      const claim = snapshot.claim;
+      const token = snapshot.phase === 'claimed' && claim?.token && draft.startsWith(claim.token)
+        ? claim.token
+        : '';
+      if (token === '') return foldClipboardOffset(draft, occurrences, draft.length);
+      const rest = draft.slice(token.length);
+      return 1 + foldClipboardOffset(
+        rest,
+        occurrences
+          .filter((occurrence) => occurrence.offset >= token.length)
+          .map((occurrence) => ({ offset: occurrence.offset - token.length, length: occurrence.length })),
+        rest.length,
+      );
+    }
+
+    /**
      * 往当前会话的输入框插入一个引用 chip。
      * @param payload - { ref, label, appearance }
      * @param report - 失败原因回调
@@ -4602,8 +4651,11 @@ select.erw-select:focus, textarea.erw-work-input:focus, textarea.erw-textarea:fo
           report?.('busy');
           return false;
         }
-        const draft = String(snapshot.draft ?? '');
-        const at = draft.length;
+        const at = appendOffsetOf(snapshot);
+        if (at === undefined) {
+          report?.('no-offset');
+          return false;
+        }
         const label = payload.label || payload.ref || '工作台条目';
         return input.insertReference({
           source: 'erw-workbench',
@@ -4717,6 +4769,7 @@ select.erw-select:focus, textarea.erw-work-input:focus, textarea.erw-textarea:fo
       'session-closed': '上次的会话已关闭：请到对话页切换或新建一个会话',
       'no-input': '当前 DSH 版本没有开放的输入框接口',
       'no-snapshot': '输入框状态尚未就绪',
+      'no-offset': '无法定位输入光标，请点一下输入框再试',
       'busy': '输入框正在发送中，稍后再试',
     };
 
