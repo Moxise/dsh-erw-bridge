@@ -17,7 +17,7 @@ window.__ModuleLoader__.load({
 
     const API = '/dsh-erw-bridge/api/v1';
     /** 客户端版本：改 client.js 后必须重启 DSH（刷新页面不会重读文件），这里用于确认是否加载了新代码。 */
-    const CLIENT_VERSION = '0.49.0';
+    const CLIENT_VERSION = '0.49.1';
     const PANEL_ID = 'erw-knowledge';
     /** 侧栏悬浮卡点击后希望主面板打开的视图（面板挂载时消费一次）。 */
     let pendingView = '';
@@ -2666,20 +2666,6 @@ select.erw-select:focus, textarea.erw-work-input:focus, textarea.erw-textarea:fo
             ? (a, b) => String(b.created ?? '').localeCompare(String(a.created ?? ''))
             : byUpdatedDesc,
       );
-
-      const pickedEntries = sorted.filter((entry) => pickedKeys.has(entryKey(entry)));
-      const quotePickedEntries = useCallback(() => {
-        const list = pickedEntries;
-        if (!list.length) return;
-        const done = insertRefChips(entryChipsOf(list), () => {});
-        if (done > 0) {
-          flash(`已引用 ${done} 个条目到对话`);
-          setPickedKeys(new Set());
-          setPickMode(false);
-        } else {
-          flash('未能插入引用：请确认对话输入框可用');
-        }
-      }, [pickedEntries, flash]);
 
       const visible = sorted.slice(0, limit);
 
@@ -5947,6 +5933,21 @@ select.erw-select:focus, textarea.erw-work-input:focus, textarea.erw-textarea:fo
             ? (a, b) => String(b.created ?? '').localeCompare(String(a.created ?? ''))
             : (a, b) => String(b.updated ?? '').localeCompare(String(a.updated ?? '')),
       );
+
+
+      const pickedEntries = sorted.filter((entry) => pickedKeys.has(entryKey(entry)));
+      const quotePickedEntries = useCallback(() => {
+        const list = pickedEntries;
+        if (!list.length) return;
+        const done = insertRefChips(entryChipsOf(list), () => {});
+        if (done > 0) {
+          flash(`已引用 ${done} 个条目到对话`);
+          setPickedKeys(new Set());
+          setPickMode(false);
+        } else {
+          flash('未能插入引用：请确认对话输入框可用');
+        }
+      }, [pickedEntries, flash]);
 
       return h(
         'div',

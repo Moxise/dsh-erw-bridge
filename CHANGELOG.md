@@ -1,5 +1,18 @@
 # CHANGELOG
 
+## 0.49.1 · 2026-12-10
+
+修复右侧栏白屏。
+
+### 修复
+
+- 0.49.0 加批量引用时，`pickedEntries` / `quotePickedEntries` 那段代码被插错位置——落进了 `DashboardView`（右侧分析页），却引用了只存在于左侧面板的 `entryKey` 与 `flash`。`DashboardView` 渲染即抛 `ReferenceError: entryKey is not defined`，整个右侧栏空白。
+- 已把这段迁回 `ErwPanel`（左侧），`DashboardView` 用自己那份 `entryKeyOf` / `quotePicked`。
+
+### 新增（自检）
+
+- `.scratch/dashboard-smoke.mjs`：带真实 `analysis` 数据渲染 `DashboardView`。此前的 `panel-render-smoke` 在替身里 `analysis` 为空，DashboardView 直接早退，等于没测到。
+
 ## 0.49.0 · 2026-12-10
 
 支持一次引用多个条目。
